@@ -17,6 +17,29 @@ const byDuel=(a,b)=>b[1].g/b[1].j-a[1].g/a[1].j||(b[1].f-b[1].c)-(a[1].f-a[1].c)
 /* las dos coronas: mejor porcentaje entre los que llegan al mínimo */
 let kc=null,kd=null;
 function kings(){if(kd!==data.matches){kd=data.matches;const {P,D}=stats(0);kc={truco:Object.entries(P).filter(([,r])=>r.pj>=MIN&&r.g).sort(byPct)[0]?.[0],pica:Object.entries(D).filter(([,r])=>r.j>=MIN_D&&r.g).sort(byDuel)[0]?.[0]}}return kc}
+/* Elo: todos arrancan en 1000. Se recalcula de cero con los partidos aprobados, en orden de fecha.
+   Personal: cada lado vale el promedio de sus jugadores (un invitado vale 1000).
+   De equipo: cada pareja o trío de registrados tiene su propio puntaje, que solo cambia cuando juegan juntos. */
+const ELO0=1000,ELOK=32,MIN_EQ=3;
+let ec=null,ed=null,eloBy='p';
+function elo(){if(ed===data.matches)return ec;ed=data.matches;const P={},T={};
+  const get=(o,k)=>o[k]||(o[k]={r:ELO0,pj:0,g:0}),exp=(a,b)=>1/(1+10**((b-a)/400));
+  const move=(x,d,won)=>{x.r+=d;x.pj++;x.g+=won?1:0};
+  counted(0).forEach(m=>{const w=m.winner;
+    const avg=m.teams.map(t=>t.reduce((a,id)=>a+(isGuest(id)?ELO0:get(P,id).r),0)/t.length);
+    const d=ELOK*(1-exp(avg[w],avg[1-w]));
+    m.teams.forEach((t,i)=>reg(t).forEach(id=>move(get(P,id),i===w?d:-d,i===w)));
+    const key=m.teams.map(t=>t.length>1&&reg(t).length===t.length?[...t].sort().join('|'):null);
+    const tr=key.map(k=>k?get(T,k).r:ELO0),dt=ELOK*(1-exp(tr[w],tr[1-w]));
+    key.forEach((k,i)=>k&&move(T[k],i===w?dt:-dt,i===w))});
+  return ec={P,T}}
+function tElo(){const {P,T}=elo(),by=(a,b)=>b[1].r-a[1].r||b[1].g-a[1].g,sub=r=>r.g+' de '+pl(r.pj,'partido','partidos')+' ganados';
+  const sw=seg([['p','Jugadores'],['t','Equipos']],eloBy,v=>eloBy=v,'Tipo de Elo'),note=t=>h('p',{class:'soft c',style:'margin:10px 0'},t);
+  if(eloBy==='p'){const l=Object.entries(P).filter(([id])=>data.players[id]).sort(by);
+    return [sw,note('Arrancan en 1000. Ganarle a uno más fuerte suma más.'),box(l.map(([id,r],i)=>line(i,id,sub(r),Math.round(r.r))))]}
+  const all=Object.entries(T).map(([k,v])=>[k.split('|'),v]).filter(([t])=>t.every(id=>data.players[id])),l=all.filter(([,r])=>r.pj>=MIN_EQ).sort(by),few=all.length-l.length;
+  return [sw,note('Cada pareja o trío tiene su puntaje. Aparece con '+MIN_EQ+' partidos juntos.'),
+    l.length?box(l.map(([t,r],i)=>h('div',{class:'item'},h('span',{class:'pos'},i+1),stack(t),h('span',{class:'g'},h('b',null,teamName(t)),h('small',null,sub(r))),h('span',{class:'num'},Math.round(r.r))))):emptyBox('team','Todavía no hay equipos',few?pl(few,'equipo jugó','equipos jugaron')+' juntos, pero menos de '+MIN_EQ+' veces.':'Se arma con los partidos de a 4 o de a 6.')]}
 function best(o,score,n){const e=Object.entries(o).filter(([,x])=>score(x)>0);e.sort((a,b)=>score(b[1])-score(a[1])||n(b[1])-n(a[1]));return e[0]}
 function hero(title,id,text,icon,none,mal){return id?h('button',{class:mal?'hero mal':'hero',style:'width:100%;text-align:left;font-weight:400;border:0',onclick:()=>playerSheet(id)},avatar(id),h('span',{class:'g'},h('span',{class:'t'},title),h('span',{class:'n',style:'display:block'},nameOf(id)),h('small',null,text)),h('span',{class:'deco'},svg(IC[icon]))):
   h('div',{class:'hero vac'},h('span',{class:'av',style:'background:#ffffff22'},svg(IC[icon])),h('div',{class:'g'},h('div',{class:'t'},title),h('div',{class:'n',style:'font-size:24px'},'Corona vacante'),h('small',null,none)),h('div',{class:'deco'},svg(IC[icon])))}
@@ -25,8 +48,8 @@ const line=(i,id,sub,num)=>h('button',{class:'item'+(id===me?' me':''),onclick:(
 const box=rows=>h('div',{class:'card',style:'padding:4px 14px'},rows);
 
 function vStats(){const st=stats(filt),{P}=st,ps=Object.entries(P);
-  const T={rank:tRank,pica:tPica,shots:tShots};
-  return [h('h1',null,'Ranking'),h('div',{class:'seg',role:'tablist','aria-label':'Secciones'},[['rank','General'],['pica','Pica pica'],['shots','Shots']].map(([v,t])=>h('button',{role:'tab','aria-pressed':tab===v?'true':'false','aria-selected':tab===v?'true':'false',onclick:()=>{tab=v;render()}},t))),
+  const T={rank:tRank,pica:tPica,elo:tElo,shots:tShots};
+  return [h('h1',null,'Ranking'),h('div',{class:'seg',role:'tablist','aria-label':'Secciones'},[['rank','General'],['pica','Pica pica'],['elo','Elo'],['shots','Shots']].map(([v,t])=>h('button',{role:'tab','aria-pressed':tab===v?'true':'false','aria-selected':tab===v?'true':'false',onclick:()=>{tab=v;render()}},t))),
     h('div',{style:'height:14px'}),!counted(0).length?emptyBox('bars','Todavía no hay ranking','Se arma solo con los partidos aprobados por los dos equipos.','Jugar un partido',()=>go('play')):T[tab](st,ps)]}
 const sizeSeg=()=>seg([[0,'Todos'],[2,'De 2'],[4,'De 4'],[6,'De 6']],filt,v=>filt=v,'Tipo de partido');
 function tRank(st,ps){const {pairs,P,big}=st,k=ps.filter(([,r])=>r.pj>=MIN&&r.g).sort(byPct)[0];
@@ -60,7 +83,7 @@ function ficha(id,st){const {P,D,vs,F}=st,r=P[id],x=F[id],d=D[id],kv=(a,b)=>b&&h
   const rel=(o,good)=>{const e=best(o,v=>v.j<2?0:good?v.g/v.j:(v.j-v.g)/v.j,v=>v.j);return e&&nameOf(e[0])+' ('+e[1].g+' de '+e[1].j+')'};
   const mine=Object.fromEntries(Object.entries(vs).filter(([k])=>k.startsWith(id+'|')).map(([k,v])=>[k.split('|')[1],v])),du=good=>{const e=best(mine,v=>good?v.f-v.c:v.c-v.f,v=>v.j);return e&&nameOf(e[0])+' ('+sign(e[1].f-e[1].c)+')'};
   const k=kings(),ti=titles()[id];
-  return [h('div',{class:'card'},h('div',{class:'row',style:'gap:14px'},(a=>(a.style.setProperty('--s','64px'),a))(avatar(id)),h('div',{class:'g'},h('b',{style:'font:800 26px Alegreya,Georgia,serif'},nameOf(id)),data.players[id].full&&h('div',{class:'soft'},data.players[id].full),h('div',{class:'goldtxt'},catLine(id)))),progress(id),
+  return [h('div',{class:'card'},h('div',{class:'row',style:'gap:14px'},(a=>(a.style.setProperty('--s','64px'),a))(avatar(id)),h('div',{class:'g'},h('b',{style:'font:800 26px Alegreya,Georgia,serif'},nameOf(id)),data.players[id].full&&h('div',{class:'soft'},data.players[id].full),h('div',{class:'goldtxt'},catLine(id)),elo().P[id]&&h('div',null,'Elo ',h('b',null,Math.round(elo().P[id].r))))),progress(id),
       (k.truco===id||k.pica===id)&&h('p',{class:'goldtxt',style:'margin-top:10px'},joinY([k.truco===id&&'Rey del truco',k.pica===id&&'Rey del pica pica'].filter(Boolean)))),
     r?[h('div',{class:'tiles'},[[r.g,'ganados'],[pct(r.g,r.pj),'de '+r.pj],[sign(r.pf-r.pc),'puntos'],[r.streak>0?r.streak:0,'racha hoy'],[r.best,'mejor racha'],[r.shots,'castigos']].map(([a,b])=>h('div',{class:'tile'},h('b',null,a),h('small',null,b)))),
       box([kv('Mejor compañero',rel(x.mate,true)),kv('Con el que más pierde',rel(x.mate,false)),kv('Su víctima',rel(x.riv,true)),kv('Su verdugo',(e=>e&&nameOf(e[0])+' (le ganó '+(e[1].j-e[1].g)+' de '+e[1].j+')')(best(x.riv,v=>v.j<2?0:(v.j-v.g)/v.j,v=>v.j))),kv('Torneos ganados',ti),d&&kv('Duelos de pica pica',d.g+' de '+d.j+' ('+pct(d.g,d.j)+')'),d&&kv('En pica pica le gana a',du(true)),d&&kv('En pica pica sufre a',du(false))].filter(Boolean))]:h('p',{class:'soft c',style:'margin:14px 0'},'Todavía no jugó partidos aprobados.')]}
