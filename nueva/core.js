@@ -1,0 +1,133 @@
+'use strict';
+/* ---------- utilidades ---------- */
+const $=id=>document.getElementById(id);
+function h(tag,props,...kids){const e=document.createElement(tag);for(const k in props||{}){const v=props[k];if(k==='class')e.className=v;else if(k.startsWith('on'))e[k]=v;else if(v===true)e.setAttribute(k,'');else if(v!==false&&v!=null)e.setAttribute(k,v)}for(const c of kids.flat(5)){if(c!=null&&c!==false&&c!==true)e.append(c.nodeType?c:String(c))}return e}
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9ñ]/g,'');
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const pl=(n,one,many)=>n+' '+(n===1?one:many);
+const sign=n=>(n>0?'+':n<0?'−':'')+Math.abs(n);
+const pct=(a,b)=>b?Math.round(100*a/b)+'%':'–';
+const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
+function toast(t,good){const e=$('toast');e.textContent=t;e.className=good?'good':'';e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3800)}
+
+/* ---------- íconos propios ---------- */
+const IC={fos:'<path d="M5 20 16 7"/><ellipse cx="17.5" cy="5.300" rx="3" ry="2.200" transform="rotate(-50 17.500 5.300)" fill="currentColor"/><path d="M4 4v6M4 4h5"/>',
+cup:'<path d="M7 3h10v6a5 5 0 0 1-10 0zM7 5H3.500c0 3.500 1.500 5 4 5.200M17 5h3.500c0 3.500-1.500 5-4 5.200M12 14v4M8 21h8M9.500 18h5"/>',
+list:'<path d="M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 0 2 2H8a2 2 0 0 1-2-2zM6 17H3v2a2 2 0 0 0 2 2h3M9.500 8h6M9.500 12h6"/>',
+bars:'<path d="M4 21h16M6 21v-7h3v7M10.500 21V8h3v13M15 21v-10h3v10M9 4l3-2 3 2"/>',
+team:'<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c.5-4 3-6 6.500-6s6 2 6.500 6M16 5a3.300 3.300 0 0 1 0 6.300M18 14.500c2 .8 3.200 2.600 3.500 5.500"/>',
+crown:'<path d="M3 8l4.500 4L12 5l4.500 7L21 8l-2 11H5z"/>',swords:'<path d="M4 4l12 12M20 4 8 16M13.500 18.500l5-5M16 16l4 4M10.500 18.500l-5-5M8 16l-4 4"/>',
+dots:'<circle cx="5" cy="12" r="1.600" fill="currentColor"/><circle cx="12" cy="12" r="1.600" fill="currentColor"/><circle cx="19" cy="12" r="1.600" fill="currentColor"/>',
+x:'<path d="M6 6l12 12M18 6 6 18"/>',undo:'<path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/>',dice:'<rect x="4" y="4" width="16" height="16" rx="3.500"/><circle cx="9" cy="9" r="1" fill="currentColor"/><circle cx="15" cy="15" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
+share:'<path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/>',check:'<path d="M5 13l4.500 4.500L19 7"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/>',glass:'<path d="M5 3h14l-2.500 18h-9zM6 9h12"/>',eye:'<path d="M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>',minus:'<path d="M5 12h14"/>',pen:'<path d="M4 20l1-5L16 4l4 4L9 19zM13 7l4 4"/>',key:'<circle cx="8" cy="15" r="4.500"/><path d="M11.500 11.500 20 3M16 7l3 3"/>',back:'<path d="M15 5l-7 7 7 7"/>'};
+/* figuras para los avatares: la 0 son las iniciales */
+const FIG=['','<path d="M12 2v13M9.500 4 12 2l2.500 2M7 15h10M12 15v7"/>','<path d="M9 22c-1-6-3-9-2-15 .6-3 3-5 5-5s4 2 5 5c1 6-1 9-2 15zM9.500 8h1M13.500 12h1M10 16h1"/>','<circle cx="12" cy="12" r="9.500"/><circle cx="12" cy="12" r="5"/><path d="M12 9.500v5M9.500 12h5"/>','<path d="M6 3h12c0 6-2 9-6 9S6 9 6 3zM12 12v6M7 21.500c0-2 2-3.500 5-3.500s5 1.500 5 3.500z"/>','<path d="M5 21 15 8"/><ellipse cx="17" cy="5.500" rx="3.500" ry="2.500" transform="rotate(-52 17 5.500)" fill="#fff"/>','<path d="M6 10h12c1 7-1 12-6 12S5 17 6 10zM5 10h14M13 10l5-8"/>','<path d="M5 3h14l-2.500 18h-9zM6 9h12"/>','<path d="M13 2 5 14h6l-1 8 9-13h-6z"/>','<path d="M12 21C5 16 2.500 12.500 2.500 8.500a4.700 4.700 0 0 1 9.500-1.300 4.700 4.700 0 0 1 9.500 1.300C21.500 12.500 19 16 12 21z"/>'];
+const COL=['#b8392b','#2563a8','#7a3fa0','#a3620a','#0f766e','#b02a6b','#4d6b14','#475569','#8a4b2a','#3730a3'];
+function svg(inner,cls){const t=document.createElement('template');t.innerHTML='<svg viewBox="0 0 24 24" class="'+(cls||'')+'" aria-hidden="true">'+inner+'</svg>';return t.content.firstChild}
+const ic=n=>svg(IC[n],'i');
+
+/* ---------- datos: siempre se muestra lo último guardado y se actualiza por detrás ---------- */
+const PRUEBA=window.MODO_APP==='MODO_PRUEBA',MODO=PRUEBA?'prueba':'',SUF=PRUEBA?'.prueba':'';
+const PIN_PRUEBA={Tito:'1111',Chola:'2222',Negro:'3333',Rulo:'4444',Pipa:'5555',Nacha:'6666'};
+const store={get(k,d){try{const v=JSON.parse(localStorage.getItem('truco.'+k+SUF));return v==null?d:v}catch(e){return d}},set(k,v){try{v==null?localStorage.removeItem('truco.'+k+SUF):localStorage.setItem('truco.'+k+SUF,JSON.stringify(v))}catch(e){}}};
+let data=Object.assign({players:{},matches:{},tournaments:{},live:{}},store.get('datos',{}));data.live={};
+let live=store.get('live',null),queue=store.get('cola',[]),me=store.get('yo',null),view='play',offline=false,loaded=Object.keys(data.players).length>0,busy=false,seq=0;
+const DEV=store.get('celu',null)||(()=>{const d=uid();store.set('celu',d);return d})();
+function saveLive(){store.set('live',live);pushLive()}
+async function call(fn,args){let r;
+  try{const c=new AbortController(),t=setTimeout(()=>c.abort(),25000);r=await fetch(window.API_URL,{method:'POST',signal:c.signal,body:JSON.stringify({fn,args:args||{},modo:MODO})}).then(x=>x.json());clearTimeout(t)}
+  catch(e){const x=Error('Sin señal. Probá de nuevo en un rato.');x.offline=true;offline=true;throw x}
+  offline=false;if(r.error)throw Error(r.error.replace(/^.*Error: /,''));return r.ok}
+function take(d){if(d.players){data={players:d.players,matches:d.matches,tournaments:d.tournaments||{},live:d.live||{}};loaded=true;queue=queue.filter(q=>!data.matches[q.id]);store.set('cola',queue);store.set('datos',{players:data.players,matches:data.matches,tournaments:data.tournaments})}else if(d.live)data.live=d.live}
+/* acción de una persona: bloquea hasta la respuesta y avisa si algo falla */
+async function send(fn,args,quiet){if(busy)return false;busy=true;seq++;document.body.classList.add('busy');
+  try{take(await call(fn,args));return true}catch(e){send.err=e;if(!quiet)toast(e.message);return false}
+  finally{busy=false;document.body.classList.remove('busy')}}
+/* actualización de fondo: si mientras tanto alguien guardó algo, se descarta */
+async function refresh(){if(busy)return;const s=seq;
+  try{while(queue.length&&!busy){const q=queue[0];try{const d=await call('saveMatch',{id:q.id,match:q.match});if(s===seq)take(d);queue=queue.filter(x=>x.id!==q.id)}catch(e){if(e.offline)throw e;queue.shift();toast('Un partido guardado sin señal no se pudo subir: '+e.message)}store.set('cola',queue)}
+    const d=await call('all');if(s===seq)take(d)}catch(e){}
+  idle()}
+/* no redibuja si alguien está escribiendo, eligiendo o mirando una hoja */
+function idle(){const a=document.activeElement;if($('modal').className!=='on'&&!$('shots')&&!(a&&/INPUT|SELECT/.test(a.tagName))&&!(view==='play'&&live))render();else drawNav()}
+const matchOf=id=>data.matches[id]||queue.find(q=>q.id===id)?.match;
+const allMatches=()=>[...Object.entries(data.matches),...queue.filter(q=>!data.matches[q.id]).map(q=>[q.id,{...q.match,cola:true}])];
+
+/* ---------- jugadores ---------- */
+const nameOf=id=>data.players[id]?.name||'(borrado)';
+const joinY=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+(/^(i|hi)(?!e)/i.test(a[a.length-1])?' e ':' y ')+a[a.length-1];
+const teamName=t=>joinY(t.map(nameOf));
+const avOf=id=>data.players[id]?.av||{c:Math.max(0,Object.keys(data.players).indexOf(id))%10,i:0};
+function face(av,name){const e=h('span',{class:'av',style:'background:'+COL[av.c],'aria-hidden':'true'});if(av.i)e.append(svg(FIG[av.i]));else e.append((name||'?').trim().slice(0,2).toUpperCase());return e}
+function avatar(id,plain){const e=face(avOf(id),nameOf(id));if(!plain){const k=kings();if(k.truco===id)e.append(h('span',{class:'badge'},svg(IC.crown)));if(k.pica===id)e.append(h('span',{class:'badge'},svg(IC.swords)))}return e}
+const stack=t=>h('span',{class:'stack'},t.map(id=>avatar(id,true)));
+/* vos primero, después los que más juegan */
+function playersSorted(){const n={};allMatches().forEach(([,m])=>m.teams.flat().forEach(p=>n[p]=(n[p]||0)+1));return Object.keys(data.players).sort((a,b)=>(b===me)-(a===me)||(n[b]||0)-(n[a]||0)||nameOf(a).localeCompare(nameOf(b)))}
+
+/* ---------- categorías: una por partido ganado, nunca se baja ---------- */
+const CAT='Pichón|Pichón con plumas|Mirón de mesa|Cebador de mate|Repartidor de cartas|El que pregunta qué vale más|Contador de porotos|Perdedor de fósforos|Aprendiz de mentiroso|Cuatro de copas|Cinco sin palo|Seis de nada|Siete falso|Sota dormida|Caballo cansado|Rey sin corona|Mano fría|Dos con suerte|Tres confiado|Ancho falso|Vino con soda|Campeón de la vereda|Fantasma del club|Vivo de sobremesa|Cantor de envido|Don Querendón|Doctor No Quiero|Guiñador serial|Cejas inquietas|Rey de la seña falsa|Veinte clavados|Veintitrés con cara de treinta|Veintisiete orgulloso|Veintiocho peligroso|Veintinueve y me planto|Treinta de mano|Treinta y uno picante|Treinta y dos letal|Treinta y tres de mano|Son buenas|Choripán bravo|Fernet sin espuma|Parrillero mentiroso|Chimichurri picante|Vacío con ancho|Entraña jugosa|Dueño de la parrilla|Aplauso para el asador|Tío que nunca pierde|Cuñado insoportable|Gaucho de departamento|Gaucho con facón|Payador del truco|Compadrito|Guapo de esquina|Malevo|Matrero|Cacique de la mesa|Comisario del pica pica|Patrón de la estancia|Licenciado en mentiras|Ingeniero del retruco|Máster en faroles|Doctor en falta envido|Cara de piedra|Hipnotizador de rivales|Vidente de cartas|Ilusionista del mazo|Cirujano del vale cuatro|Nobel de la mentira|Siete de oro|Siete de espada|Ancho de basto|Ancho de espada|Domador de anchos|Cazador de pichones|Terror del club|Verdugo de cuñados|Dueño de los fósforos|Incendiario|Prócer del truco|Estatua en la plaza|Estampita en la billetera|Figurita difícil|Feriado nacional|Cara en el billete|Patrimonio de la mesa|Leyenda viva|Mito de sobremesa|Semidiós del retruco|Brujo de los 33|Inmortal del vale cuatro|Extraterrestre del mazo|Dueño del azar|Emperador de las buenas|Titán de la falta envido|Oráculo del ancho|Faraón del retruco|El que inventó el truco|Ancho Eterno|Dios del Envido|Dios del Retruco|Dios del Vale Cuatro|Dios de la Mentira|Dios del Fosforito|Dios del Pica Pica|Dios del Asado|Dios de los Anchos|Dios de Todos los Mazos|DIOS DEL TRUCO'.split('|');
+const TRAMO=['La pichonera','Las cartas flojas','El bufet del club','El envido','El asado','Los guapos','La universidad de la mentira','Las bravas','Los próceres','El más allá','El Olimpo del truco'];
+const HUM=99,POR=5; // hasta la 100 se sube con cada victoria; las 10 de Dios piden 5 cada una
+function wins(id){return Object.values(data.matches).filter(m=>m.by&&m.teams[m.winner].includes(id)).length}
+function cat(id){const w=wins(id),n=w<=HUM?w:Math.min(CAT.length-1,HUM+Math.floor((w-HUM)/POR)),top=n===CAT.length-1;return {w,n,name:CAT[n],next:top?null:CAT[n+1],falta:top?0:n<HUM?1:POR-(w-HUM)%POR}}
+const catLine=id=>{const c=cat(id);return 'Cat. '+(c.n+1)+' · '+c.name};
+function progress(id){const c=cat(id),d=c.n%10+1,k=Math.floor(c.n/10);return h('div',{class:'prog'},h('div',{class:'pb',role:'img','aria-label':d+' de 10 en '+TRAMO[k]},Array.from({length:10},(_,i)=>h('i',{class:i<d?'f':''}))),h('small',null,TRAMO[k]+': '+d+' de 10. '+(c.next?(c.falta===1?'Con una victoria más: ':'Con '+c.falta+' victorias más: ')+c.next:'Llegaste a lo más alto')))}
+/* compara antes y después de que un partido cuente y festeja los ascensos */
+function levels(ids){return Object.fromEntries(ids.map(i=>[i,cat(i).n]))}
+function cheer(before){const up=Object.keys(before).filter(i=>cat(i).n>before[i]);if(!up.length)return;buzz([40,60,40,60,120]);
+  sheet('¡Subieron de categoría!'.replace('Subieron',up.length>1?'Subieron':'Subió'),up.map(i=>h('div',{class:'hero'},avatar(i,true),h('div',{class:'g'},h('small',null,nameOf(i)+' ahora es'),h('div',{class:'n'},cat(i).name),h('small',null,'Categoría '+(cat(i).n+1)+' de '+CAT.length)),h('div',{class:'deco'},svg(IC.crown)))),h('button',{class:'pri wide',onclick:close},'¡Grande!'));confetti()}
+function catSheet(){const by={};Object.keys(data.players).forEach(i=>(by[cat(i).n]=by[cat(i).n]||[]).push(i));
+  sheet('Las '+CAT.length+' categorías',h('p',{class:'soft'},'Hasta la 100, cada partido ganado te sube una. Las 10 de Dios piden 5 victorias cada una. Perder no te baja.'),TRAMO.map((t,k)=>[h('h2',null,t),h('div',{class:'card',style:'padding:4px 14px'},CAT.slice(k*10,k*10+10).map((c,i)=>{const n=k*10+i,who=by[n]||[];return h('div',{class:'item'+(who.includes(me)?' me':''),id:who.includes(me)?'mi-cat':null},h('span',{class:'pos'},n+1),h('b',{class:'g',style:'white-space:normal'},c),who.length>0&&stack(who.slice(0,4)))}))]));
+  $('mi-cat')?.scrollIntoView({block:'center'})}
+function confetti(){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;for(let i=0;i<36;i++){const e=h('span',{class:'conf',style:`left:${Math.random()*100}%;background:${['#f0c75e','#fbf6e6','#c63a2a','#4bb387'][i%4]};animation-delay:${Math.random()*.7}s`});document.body.append(e);setTimeout(()=>e.remove(),3800)}}
+
+/* ---------- hojas, PIN ---------- */
+let onKey=null;
+function close(){$('modal').className='';onKey=null}
+function sheet(title,...kids){onKey=null;$('box').replaceChildren(h('div',{class:'hd'},h('h2',null,title),h('button',{class:'icon','aria-label':'Cerrar',onclick:close},ic('x'))),...kids.flat(5).filter(x=>x&&x!==true));$('modal').className='on';$('box').scrollTop=0}
+$('modal').onclick=e=>{if(e.target===$('modal'))close()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')close();if(!onKey||e.target.tagName==='INPUT')return;if(/^\d$/.test(e.key))onKey(e.key);else if(e.key==='Backspace')onKey('⌫')});
+function menu(title,items){sheet(title,h('div',{class:'menu'},items.filter(Boolean).map(([icon,t,f,cls])=>h('button',{class:cls||'',onclick:()=>{close();f()}},ic(icon),t))))}
+function confirmBox(title,text,yes,ok,danger){sheet(title,h('p',{class:'soft'},text),h('button',{class:'wide '+(danger?'danger':'pri'),onclick:()=>{close();ok()}},yes),h('button',{class:'wide',onclick:close},'No, volver'))}
+function pinPad(title,sub,done,extra){let pin='';const dots=h('div',{class:'dots',role:'status'});
+  const draw=()=>{dots.replaceChildren(...[0,1,2,3].map(i=>h('i',{class:i<pin.length?'f':''})));dots.setAttribute('aria-label',pin.length+' de 4 números')};
+  const press=k=>{if(k==='⌫')pin=pin.slice(0,-1);else if(pin.length<4)pin+=k;buzz(8);draw();if(pin.length===4){const p=pin;onKey=null;setTimeout(()=>{pin='';draw();onKey=press;done(p)},140)}};
+  sheet(title,sub&&h('p',{class:'soft c'},sub),dots,h('div',{class:'keys'},['1','2','3','4','5','6','7','8','9','','0','⌫'].map(k=>k?h('button',{'aria-label':k==='⌫'?'Borrar':k,onclick:()=>onKey&&onKey(k)},k):h('span'))),extra);onKey=press;draw()}
+const hint=id=>PRUEBA&&PIN_PRUEBA[nameOf(id)]?'En la prueba es '+PIN_PRUEBA[nameOf(id)]:null;
+/* pide el PIN y ejecuta la acción; si está mal, deja reintentar ahí mismo */
+function withPin(id,action){pinPad('PIN de '+nameOf(id),hint(id),async pin=>{if(await action(pin))close();else{$('box').classList.remove('shake');void $('box').offsetWidth;$('box').classList.add('shake')}},
+  h('button',{class:'ghost wide',onclick:()=>forgot(id)},'Olvidé mi PIN'))}
+function newPin(title,ok){pinPad(title,'4 números que no sepa nadie más.',a=>pinPad('Repetilo','Para estar seguros.',b=>{if(a!==b){toast('No coinciden. Empezá de nuevo.');return newPin(title,ok)}ok(a)}))}
+function pickPlayer(title,sub,ids,ok){sheet(title,sub&&h('p',{class:'soft'},sub),h('div',{class:'row wrap',style:'margin-top:12px'},ids.map(id=>h('button',{class:'chip',onclick:()=>ok(id)},avatar(id,true),nameOf(id)))))}
+/* el documento se usa solo para recuperar el PIN */
+function docField(ok,btn){const inp=h('input',{type:'text',inputmode:'numeric',maxlength:10,placeholder:'Sin puntos','aria-label':'Documento',class:'g',autocomplete:'off',onkeydown:e=>{if(e.key==='Enter')go()}}),
+  go=()=>{const d=inp.value.replace(/\D/g,'');if(!/^\d{7,8}$/.test(d))return toast('El documento tiene 7 u 8 números');inp.blur();ok(d)};setTimeout(()=>inp.focus(),50);
+  return [h('div',{class:'row',style:'margin-top:12px'},inp),h('button',{class:'pri wide',onclick:go},btn)]}
+function forgot(id){if(!data.players[id]?.doc)return toast(nameOf(id)+' todavía no cargó su documento, así que el PIN no se puede recuperar desde acá.');
+  sheet('Recuperar el PIN',h('p',{class:'soft'},'Escribí el documento con el que se registró '+nameOf(id)+'.'),PRUEBA&&hint(id)&&h('p',{class:'soft'},'En la prueba es '+(PIN_PRUEBA[nameOf(id)]+PIN_PRUEBA[nameOf(id)])),
+    docField(async doc=>{if(await send('resetPin',{id,doc}))newPin('PIN nuevo de '+nameOf(id),async pin=>{if(await send('resetPin',{id,doc,pin})){close();toast('Listo, ya tenés PIN nuevo',true)}})},'Seguir'))}
+function addDoc(id){withPin(id,async pin=>{if(!await send('checkPin',{id,pin}))return false;setTimeout(()=>sheet('Tu documento',h('p',{class:'soft'},'Se guarda cifrado y sirve solo para recuperar tu PIN si te lo olvidás.'),
+  docField(async doc=>{if(await send('setDoc',{id,pin,doc})){close();render();toast('Documento guardado',true)}},'Guardar')),0);return true})}
+function newPlayer(){const inp=h('input',{placeholder:'Tu apodo','aria-label':'Tu apodo',maxlength:16,class:'g',autocomplete:'off',onkeydown:e=>{if(e.key==='Enter')doc()}}),n=Object.keys(data.players).length;
+  const doc=()=>{const name=inp.value.trim();if(!norm(name))return toast('Falta tu apodo');const same=Object.values(data.players).find(p=>norm(p.name)===norm(name));if(same)return toast(same.name+' ya está registrado');inp.blur();
+    sheet('Tu documento, '+name,h('p',{class:'soft'},'Se guarda cifrado, no lo ve nadie y sirve solo para recuperar tu PIN si te lo olvidás.'),docField(d=>newPin('Elegí tu PIN, '+name,async pin=>{if(await send('register',{name,pin,doc:d})){close();
+      const id=Object.keys(data.players).find(k=>data.players[k].name===name);if(!me&&id)iAm(id,true);render();toast('¡Listo, '+name+'! Arrancás de Pichón',true)}}),'Seguir'))};
+  sheet('Sumate a la mesa',h('p',{class:'soft'},'Una sola vez. Tus estadísticas se van sumando a tu usuario.'),n>0&&h('p',{class:'soft',style:'margin-top:8px'},'Ya están: '+Object.values(data.players).map(p=>p.name).join(', ')+'.'),h('div',{class:'row',style:'margin-top:12px'},inp),h('button',{class:'pri wide',onclick:doc},'Seguir'));setTimeout(()=>inp.focus(),50)}
+function iAm(id,quiet){me=id;store.set('yo',id);if(!quiet){toast('Listo, este celu es de '+nameOf(id),true);render()}}
+
+/* ---------- pantalla siempre encendida mientras se anota ---------- */
+let lock=null;
+async function wake(){const on=view==='play'&&live&&document.visibilityState==='visible';
+  try{if(on&&!lock&&navigator.wakeLock){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null)}else if(!on&&lock){const l=lock;lock=null;await l.release()}}catch(e){lock=null}}
+
+/* ---------- navegación ---------- */
+const pend=()=>allMatches().filter(([,m])=>!m.by&&!m.cola&&(!me||myTurn(m)));
+function myTurn(m){const s=m.teams[0].includes(me)?0:m.teams[1].includes(me)?1:-1;return s>=0&&!(m.ok||[])[s]}
+function drawNav(){const n=pend().length;$('nav').replaceChildren(...[['play','Jugar','fos'],['cup','Torneos','cup'],['history','Partidos','list'],['stats','Ranking','bars'],['players','Jugadores','team']].map(([v,t,i])=>
+  h('button',{'aria-current':view===v||(v==='history'&&view==='paper')||(v==='play'&&view==='watch')?'page':null,onclick:()=>go(v)},ic(i),t,v==='history'&&n>0&&h('span',{class:'cnt','aria-label':n+' por aprobar'},n))))}
+function go(v){if(v==='play'&&fin?.saved){fin=null;paper=null}view=v;if(v==='cup')cupView='list';render();scrollTo(0,0);refresh()}
+function emptyBox(icon,title,text,btn,f){return h('div',{class:'card empty'},svg(IC[icon],'i'),h('h2',{style:'margin:0 0 4px'},title),h('p',{class:'soft'},text),btn&&h('button',{class:'pri wide',onclick:f},btn))}
+function render(){const y=scrollY,V={play:()=>fin?vWin():live?vGame():vHome(),watch:vWatch,paper:vPaper,cup:vCup,history:vHistory,stats:vStats,players:vPlayers};
+  document.body.className=document.body.className.replace(/\bbar\b/,'').trim();
+  $('app').replaceChildren(...[offline&&h('div',{class:'off'},live?'Sin señal. Seguí anotando tranquilo: se guarda en este celu.':'Sin señal. Estás viendo lo último guardado.'),V[view]()].flat(5).filter(x=>x&&x!==true));drawNav();scrollTo(0,y);wake()}
