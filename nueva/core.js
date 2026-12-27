@@ -109,11 +109,16 @@ function forgot(id){if(!data.players[id]?.doc)return toast(nameOf(id)+' todavía
     docField(async doc=>{if(await send('resetPin',{id,doc}))newPin('PIN nuevo de '+nameOf(id),async pin=>{if(await send('resetPin',{id,doc,pin})){close();toast('Listo, ya tenés PIN nuevo',true)}})},'Seguir'))}
 function addDoc(id){withPin(id,async pin=>{if(!await send('checkPin',{id,pin}))return false;setTimeout(()=>sheet('Tu documento',h('p',{class:'soft'},'Se guarda cifrado y sirve solo para recuperar tu PIN si te lo olvidás.'),
   docField(async doc=>{if(await send('setDoc',{id,pin,doc})){close();render();toast('Documento guardado',true)}},'Guardar')),0);return true})}
-function newPlayer(){const inp=h('input',{placeholder:'Tu apodo','aria-label':'Tu apodo',maxlength:16,class:'g',autocomplete:'off',onkeydown:e=>{if(e.key==='Enter')doc()}}),n=Object.keys(data.players).length;
-  const doc=()=>{const name=inp.value.trim();if(!norm(name))return toast('Falta tu apodo');const same=Object.values(data.players).find(p=>norm(p.name)===norm(name));if(same)return toast(same.name+' ya está registrado');inp.blur();
-    sheet('Tu documento, '+name,h('p',{class:'soft'},'Se guarda cifrado, no lo ve nadie y sirve solo para recuperar tu PIN si te lo olvidás.'),docField(d=>newPin('Elegí tu PIN, '+name,async pin=>{if(await send('register',{name,pin,doc:d})){close();
+const field=(ph,max,enter,extra)=>h('input',{placeholder:ph,'aria-label':ph,maxlength:max,class:'g',autocomplete:'off',onkeydown:e=>{if(e.key==='Enter')enter()},...extra});
+function newPlayer(){const n=Object.keys(data.players).length;
+  const nick=field('Tu nickname',16,()=>full.focus()),full=field('Tu nombre',40,()=>doc(),{autocapitalize:'words'});
+  const doc=()=>{const name=nick.value.trim(),real=full.value.trim();if(!norm(name))return toast('Falta tu nickname');const same=Object.values(data.players).find(p=>norm(p.name)===norm(name));if(same)return toast(same.name+' ya está registrado');if(real.length<2)return toast('Falta tu nombre');nick.blur();full.blur();
+    sheet('Tu documento, '+name,h('p',{class:'soft'},'Se guarda cifrado, no lo ve nadie y sirve solo para recuperar tu PIN si te lo olvidás.'),docField(d=>newPin('Elegí tu PIN, '+name,async pin=>{if(await send('register',{name,full:real,pin,doc:d})){close();
       const id=Object.keys(data.players).find(k=>data.players[k].name===name);if(!me&&id)iAm(id,true);render();toast('¡Listo, '+name+'! Arrancás de Pichón',true)}}),'Seguir'))};
-  sheet('Sumate a la mesa',h('p',{class:'soft'},'Una sola vez. Tus estadísticas se van sumando a tu usuario.'),n>0&&h('p',{class:'soft',style:'margin-top:8px'},'Ya están: '+Object.values(data.players).map(p=>p.name).join(', ')+'.'),h('div',{class:'row',style:'margin-top:12px'},inp),h('button',{class:'pri wide',onclick:doc},'Seguir'));setTimeout(()=>inp.focus(),50)}
+  sheet('Sumate a la mesa',h('p',{class:'soft'},'Una sola vez. Tus estadísticas se van sumando a tu usuario.'),n>0&&h('p',{class:'soft',style:'margin-top:8px'},'Ya están: '+Object.values(data.players).map(p=>p.name).join(', ')+'.'),h('div',{class:'row',style:'margin-top:12px'},nick),h('div',{class:'row',style:'margin-top:8px'},full),h('button',{class:'pri wide',onclick:doc},'Seguir'));setTimeout(()=>nick.focus(),50)}
+function editName(id){const full=field('Tu nombre',40,()=>ok(),{autocapitalize:'words',value:data.players[id].full||''});
+  const ok=()=>{const real=full.value.trim();if(real.length<2)return toast('Falta tu nombre');full.blur();withPin(id,async pin=>{const r=await send('setName',{id,pin,full:real});if(r){close();setTimeout(()=>{render();toast('Nombre guardado',true)},0)}return r})};
+  sheet('El nombre de '+nameOf(id),h('div',{class:'row',style:'margin-top:4px'},full),h('button',{class:'pri wide',onclick:ok},'Guardar'));setTimeout(()=>full.focus(),50)}
 function iAm(id,quiet){me=id;store.set('yo',id);if(!quiet){toast('Listo, este celu es de '+nameOf(id),true);render()}}
 
 /* ---------- pantalla siempre encendida mientras se anota ---------- */
