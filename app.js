@@ -6,7 +6,7 @@ function toast(t,good){const e=$('toast');e.textContent=t;e.className=good?'good
 
 /* ---------- datos ---------- */
 const PRUEBA=window.MODO_APP==='MODO_PRUEBA',MODO=PRUEBA?'prueba':'',LS='truco.live'+(PRUEBA?'.prueba':'');
-const DNI_PRUEBA={Tito:'11111111',Chola:'22222222',Negro:'33333333',Rulo:'44444444',Pipa:'55555555',Nacha:'66666666'};
+const PIN_PRUEBA={Tito:'1111',Chola:'2222',Negro:'3333',Rulo:'4444',Pipa:'5555',Nacha:'6666'};
 let data={players:{},matches:{},tournaments:{}},live=null,view='play',filt=0,ready=false,busy=false;
 try{live=JSON.parse(localStorage.getItem(LS))}catch(e){}
 function saveLive(){try{live?localStorage.setItem(LS,JSON.stringify(live)):localStorage.removeItem(LS)}catch(e){}}
@@ -25,15 +25,16 @@ async function refresh(){if(await send('all')){ready=true;if($('modal').style.di
 function modal(...kids){$('box').replaceChildren(...kids.flat().filter(Boolean));$('modal').style.display='flex'}
 function close(){$('modal').style.display='none';onKey=null}
 let onKey=null;
-document.addEventListener('keydown',e=>{if(!onKey||e.target.tagName==='INPUT')return;if(/^\d$/.test(e.key))onKey(e.key);else if(e.key==='Backspace')onKey('⌫');else if(e.key==='Enter'){e.preventDefault();onKey('OK')}});
+document.addEventListener('keydown',e=>{if(!onKey||e.target.tagName==='INPUT')return;if(/^\d$/.test(e.key))onKey(e.key);else if(e.key==='Backspace')onKey('⌫');});
 function pinPad(title,done){let pin='';const dots=h('div',{class:'dots','aria-live':'polite'});
-  const draw=()=>dots.textContent=pin?'●'.repeat(pin.length):'–';
-  const press=k=>{if(k==='⌫')pin=pin.slice(0,-1);else if(k==='OK'){if(pin.length<7)return toast('El DNI tiene 7 u 8 números');const p=pin;pin='';draw();return done(p)}else if(pin.length<8)pin+=k;draw()};
+  const draw=()=>dots.textContent='●'.repeat(pin.length)+'○'.repeat(4-pin.length);
+  const press=k=>{if(k==='⌫')pin=pin.slice(0,-1);else if(/^\d$/.test(k)&&pin.length<4)pin+=k;draw();
+    if(pin.length===4){const p=pin;onKey=null;setTimeout(()=>{pin='';draw();onKey=press;done(p)},150)}};
   onKey=press;draw();
-  modal(h('h2',null,title),dots,h('div',{class:'keys'},['1','2','3','4','5','6','7','8','9','⌫','0','OK'].map(k=>h('button',{class:k==='OK'?'pri':'','aria-label':k==='⌫'?'Borrar':k,onclick:()=>press(k)},k))),
+  modal(h('h2',null,title),dots,h('div',{class:'keys'},['1','2','3','4','5','6','7','8','9','','0','⌫'].map(k=>k?h('button',{'aria-label':k==='⌫'?'Borrar':k,onclick:()=>onKey&&onKey(k)},k):h('span'))),
     h('button',{class:'wide',onclick:close},'Cancelar'))}
 function askPin(id,ok){const p=data.players[id];if(!p)return toast('Ese jugador ya no existe.');
-  pinPad('DNI de '+p.name+((PRUEBA||window.DEMO)&&DNI_PRUEBA[p.name]?' (prueba: '+DNI_PRUEBA[p.name]+')':''),async pin=>{if(await send('checkPin',{id,pin})){close();ok(pin)}})}
+  pinPad('PIN de '+p.name+((PRUEBA||window.DEMO)&&PIN_PRUEBA[p.name]?' (prueba: '+PIN_PRUEBA[p.name]+')':''),async pin=>{if(await send('checkPin',{id,pin})){close();ok(pin)}})}
 const nameOf=id=>data.players[id]?.name||'(borrado)';
 const teamName=t=>t.map(nameOf).join(', ');
 
@@ -48,14 +49,17 @@ function validate(m,ok,title){const by=[null,null];
 /* ---------- jugadores ---------- */
 const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9ñ]/g,'');
 function newPlayer(){const inp=h('input',{placeholder:'Nickname','aria-label':'Nickname',maxlength:16,class:'g'});onKey=null;
-  modal(h('h2',null,'Sumate a la mesa'),h('p',{class:'mute'},'Te registrás una sola vez y tus estadísticas se van sumando ahí. Tu DNI es tu clave para validar partidos: nadie más lo ve.'),
+  modal(h('h2',null,'Sumate a la mesa'),h('p',{class:'mute'},'Te registrás una sola vez y tus estadísticas se van sumando ahí. Elegí un PIN de 4 números: es tu clave para aprobar partidos. Que no te lo miren.'),
     Object.keys(data.players).length>0&&h('p',{class:'card'},'Ya están: '+Object.values(data.players).map(p=>p.name).join(', ')+'. Si sos uno de ellos, no te registres de nuevo.'),h('div',{class:'row'},inp),
     h('button',{class:'pri wide',onclick:()=>{const name=inp.value.trim();if(!name)return toast('Falta el nickname');
       const same=Object.values(data.players).find(p=>norm(p.name)===norm(name));
-      if(same)return toast(same.name+' ya está registrado. Usá ese usuario con su DNI.');
-      inp.blur();pinPad('Tu DNI, '+name,a=>pinPad('Repetí tu DNI',async b=>{close();if(a!==b)return toast('Los DNI no coinciden');
+      if(same)return toast(same.name+' ya está registrado. Usá ese usuario con su PIN.');
+      inp.blur();pinPad('Elegí tu PIN, '+name,a=>pinPad('Repetí tu PIN',async b=>{close();if(a!==b)return toast('Los PIN no coinciden');
         if(await send('register',{name,pin:a})){render();toast('¡Listo, '+name+'! Ya estás en la mesa.',true)}}))}},'Seguir'),
     h('button',{class:'wide',onclick:close},'Cancelar'));inp.focus()}
+function changePin(id){askPin(id,old=>pinPad('PIN nuevo',a=>pinPad('Repetí el PIN nuevo',async b=>{close();if(a!==b)return toast('Los PIN no coinciden');
+  if(await send('changePin',{id,old,pin:a}))toast('PIN cambiado',true)})))}
+
 /* ---------- partido ---------- */
 const setup={size:4,target:30,pica:'diferencia',from:5,to:25,teams:[[],[]]};
 function seg(obj,key,opts){return h('div',{class:'row'},opts.map(([v,t])=>h('button',{class:'g'+(obj[key]===v?' on':''),onclick:()=>{obj[key]=v;if(key==='size')setup.teams=[[],[]];if(key==='target'){setup.from=5;setup.to=v===30?25:10}render()}},t)))}
@@ -79,7 +83,8 @@ function vSetup(){
     setup.size===6&&ok&&h('div',{class:'card',style:'margin-top:10px'},h('b',null,'¿Quién juega contra quién?'),
       setup.teams[0].map((a,i)=>h('div',{class:'row',style:'margin-top:8px'},h('span',{class:'g'},nameOf(a)),h('span',{class:'mute'},'vs'),rivalSel(setup.teams[1],i,render,nameOf(a)))),
       h('p',{class:'mute',style:'margin-top:8px'},'También los podés cambiar en cada ronda.')),
-    h('button',{class:'pri wide',disabled:!ok,onclick:()=>{live={id:uid(),date:Date.now(),size:setup.size,target:setup.target,pica:setup.pica,from:setup.from,to:setup.to,teams:setup.teams.map(t=>[...t]),events:[]};saveLive();render()}},'Repartir')]}
+    h('button',{class:'pri wide',disabled:!ok,onclick:()=>{live={id:uid(),date:Date.now(),size:setup.size,target:setup.target,pica:setup.pica,from:setup.from,to:setup.to,teams:setup.teams.map(t=>[...t]),events:[]};saveLive();render()}},'Repartir'),
+    h('button',{class:'wide',onclick:openPaper},'📝 Cargar partido en papel')]}
 
 const score=m=>m.events.reduce((s,e)=>[s[0]+e.add[0],s[1]+e.add[1]],[0,0]).map(x=>Math.max(0,Math.min(m.target,x)));
 function addPts(t,n){const s=score(live);if(n>0&&(s[0]>=live.target||s[1]>=live.target))return;
@@ -140,7 +145,7 @@ function vGame(){const m=live,s=score(m),over=s.findIndex(x=>x>=m.target),done=s
       h('div',{class:'btns'},[-1,1].map(n=>h('button',{disabled:n>0&&done,'aria-label':n+' al equipo '+(t+1),onclick:()=>addPts(t,n)},n>0?'+'+n:'−1')))))),
     done&&h('div',{class:'card',style:'margin-top:10px'},h('h2',{style:'margin:0 0 6px'},'¡Ganó '+teamName(m.teams[over])+'!'),
       h('p',{class:'mute'},'Para que cuente, confirma un jugador de cada equipo.'),
-      h('button',{class:'pri wide',onclick:()=>{const rec=record(m,s,over);validate(rec,pins=>finish(rec,pins),'Validar partido')}},'Validar con DNI'),
+      h('button',{class:'pri wide',onclick:()=>{const rec=record(m,s,over);validate(rec,pins=>finish(rec,pins),'Validar partido')}},'Validar con PIN'),
       h('button',{class:'wide',onclick:()=>finish(record(m,s,over),null)},'Guardar como pendiente')),
     h('div',{class:'dos'},h('button',{disabled:!m.events.length,onclick:()=>{m.events.pop();saveLive();render()}},'↩ Deshacer'),h('button',{onclick:()=>confirmBox('¿Abandonar el partido? No se guarda nada.',()=>{live=null;saveLive();render()})},'Abandonar'))]}
 function record(m,s,w){const shots={};m.events.forEach(e=>Object.entries(e.drinks||{}).forEach(([id,n])=>{if(n)shots[id]=(shots[id]||0)+n}));
@@ -167,11 +172,44 @@ function picaModal(){const m=live,pts=m.teams[0].map(()=>[0,0]),rival=[...(m.riv
       h('button',{class:'wide',onclick:close},'Cancelar'))};
   draw()}
 
+/* ---------- partido anotado en papel ---------- */
+let paper=null;
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+function openPaper(){paper={id:uid(),day:today(),size:4,target:30,teams:[[],[]],winner:null,loser:null};view='paper';render();scrollTo(0,0)}
+function vPaper(){const c=paper,n=c.size/2,ps=Object.entries(data.players).sort((a,b)=>a[1].name.localeCompare(b[1].name));
+  c.teams=c.teams.map(t=>t.filter(id=>data.players[id]));
+  const opt=(opts,val,set)=>h('div',{class:'row'},opts.map(([v,t])=>h('button',{class:'g'+(val===v?' on':''),onclick:()=>{set(v);render()}},t)));
+  const pick=(i,id)=>{const t=c.teams[i],k=t.indexOf(id);if(k>=0)t.splice(k,1);else if(t.length<n)t.push(id);else return toast('El equipo ya está completo');render()};
+  const full=c.teams.every(t=>t.length===n),ok=full&&c.winner!==null&&c.loser!==null;
+  const save=pins=>savePaper(pins);
+  return [h('h1',null,'Partido en papel'),h('p',{class:'mute'},'Cargá un partido que anotaron a mano. Cuenta cuando lo aprueba con su PIN un jugador de cada equipo.'),
+    h('h2',null,'¿Cuándo se jugó?'),h('div',{class:'row'},h('input',{type:'date',id:'paper-day',class:'g','aria-label':'Fecha del partido',max:today(),value:c.day,onchange:e=>{c.day=e.target.value}})),
+    h('h2',null,'Jugadores'),opt([[2,'2'],[4,'4'],[6,'6']],c.size,v=>{c.size=v;c.teams=[[],[]]}),
+    h('h2',null,'A cuánto'),opt([[15,'15'],[30,'30']],c.target,v=>{c.target=v;c.loser=null}),
+    ps.length<c.size&&h('p',{class:'card',style:'margin-top:10px'},'Necesitás al menos '+c.size+' jugadores registrados.'),
+    [0,1].map(i=>[h('h2',null,'Equipo '+(i+1)+' ('+c.teams[i].length+'/'+n+')'),
+      h('div',{class:'row'},ps.filter(([id])=>!c.teams[1-i].includes(id)).map(([id,p])=>h('button',{class:c.teams[i].includes(id)?'on':'',onclick:()=>pick(i,id)},p.name)))]),
+    full&&[h('h2',null,'¿Quién ganó?'),opt([0,1].map(i=>[i,teamName(c.teams[i])]),c.winner,v=>c.winner=v)],
+    full&&c.winner!==null&&[h('h2',null,'¿Cuántos puntos hizo '+teamName(c.teams[1-c.winner])+'?'),
+      h('select',{'aria-label':'Puntos del equipo que perdió',style:'width:100%',onchange:e=>{e.target.blur();c.loser=e.target.value===''?null:+e.target.value;render()}},
+        h('option',{value:'',selected:c.loser===null},'Elegí los puntos'),Array.from({length:c.target},(_,k)=>c.target-1-k).map(k=>h('option',{value:k,selected:c.loser===k},k+(c.target===30?(k>15?' ('+(k-15)+' buenas)':' (malas)'):''))))],
+    ok&&h('div',{class:'card',style:'margin-top:14px'},h('b',{class:'gold'},'Resultado'),[0,1].map(i=>h('div',{class:'row'},h('span',{class:'g'},(c.winner===i?'🏆 ':'')+teamName(c.teams[i])),h('b',null,c.winner===i?c.target:c.loser)))),
+    h('button',{class:'pri wide',disabled:!ok,onclick:()=>{if(paperDate()===null)return toast('Revisá la fecha');validate({teams:c.teams},save,'Aprobar partido')}},'Aprobar con PIN'),
+    h('button',{class:'wide',disabled:!ok,onclick:()=>{if(paperDate()===null)return toast('Revisá la fecha');save(null)}},'Guardar y aprobar después'),
+    h('button',{class:'wide',onclick:()=>{paper=null;view='history';render()}},'Cancelar')]}
+/* la fecha elegida con la hora de ahora, para que conserve el orden de carga */
+function paperDate(){const now=new Date(),[y,m,d]=(paper.day||'').split('-').map(Number);if(!y||!m||!d||paper.day>today())return null;
+  return new Date(y,m-1,d,now.getHours(),now.getMinutes(),now.getSeconds()).getTime()}
+async function savePaper(pins){const c=paper,score=[0,1].map(i=>i===c.winner?c.target:c.loser);
+  const match={papel:true,date:paperDate(),size:c.size,target:c.target,pica:'diferencia',teams:c.teams,score,winner:c.winner,by:null,duels:[],shots:{},tor:null};
+  if(!await send('saveMatch',{id:c.id,match,pins}))return;
+  paper=null;view='history';render();scrollTo(0,0);toast(pins?'Partido cargado y aprobado':'Guardado. Falta que lo aprueben.',true)}
+
 /* ---------- historial y estadísticas ---------- */
 function vHistory(){const list=Object.entries(data.matches).sort((a,b)=>b[1].date-a[1].date);
-  return [h('h1',null,'Partidos'),!list.length&&h('p',{class:'mute'},'Todavía no hay partidos.'),
+  return [h('h1',null,'Partidos'),h('button',{class:'pri wide',style:'margin:0 0 12px',onclick:openPaper},'📝 Cargar partido en papel'),!list.length&&h('p',{class:'mute'},'Todavía no hay partidos.'),
     list.map(([id,m])=>h('div',{class:'card'},
-      m.tor&&h('div',{class:'gold'},'🏅 '+m.tor.name),h('div',{class:'mute'},new Date(m.date).toLocaleDateString('es-AR')+' · '+m.size+' jugadores · a '+m.target),
+      m.tor&&h('div',{class:'gold'},'🏅 '+m.tor.name),m.papel&&h('div',{class:'mute'},'📝 Cargado de papel'),h('div',{class:'mute'},new Date(m.date).toLocaleDateString('es-AR')+' · '+m.size+' jugadores · a '+m.target),
       m.teams.map((t,i)=>h('div',{class:'row'},h('span',{class:'g'},(m.winner===i?'🏆 ':'')+teamName(t)),h('b',null,m.score[i]))),
       h('div',{class:'mute'},m.by?'✔ Validado por '+m.by.map(nameOf).join(' y '):'⏳ Pendiente: no cuenta en las estadísticas'),
       h('div',{class:'row',style:'margin-top:6px'},
@@ -304,7 +342,7 @@ function vCupNew(){const c=cset,ps=Object.entries(data.players).sort((a,b)=>a[1]
       c.per>1&&h('p',{class:'mute',style:'margin-top:6px'},'Se arman según el orden en que los tocás, o por sorteo.')),
     c.per>1&&h('button',{class:'wide',disabled:!ok,onclick:()=>{c.sel=shuffle(c.sel);render()}},'🎲 Sortear equipos'),
     h('button',{class:'pri wide',disabled:!ok,onclick:()=>{if(!c.name.trim())return toast('Falta el nombre del torneo');
-      onKey=null;modal(h('h2',{style:'margin-top:0'},'¿Quién lo organiza?'),h('p',{class:'mute'},'Confirma con su DNI. Solo esa persona va a poder borrarlo.'),
+      onKey=null;modal(h('h2',{style:'margin-top:0'},'¿Quién lo organiza?'),h('p',{class:'mute'},'Confirma con su PIN. Solo esa persona va a poder borrarlo.'),
         c.sel.map(pid=>h('button',{class:'wide',onclick:()=>askPin(pid,async pin=>{const id='t'+uid(),{name,per,format,target,pica,from,to}=c;
           if(await send('saveTournament',{id,by:{id:pid,pin},t:{name:name.trim(),per,format,target,pica,from,to,teams:shuffle(chunks(c.sel,per))}})){c.name='';c.sel=[];cupView=id;render();scrollTo(0,0)}})},nameOf(pid))),h('button',{class:'wide',onclick:close},'Cancelar'))}},'Crear torneo'),
     h('button',{class:'wide',onclick:()=>{cupView='list';render()}},'Volver')]}
@@ -321,7 +359,7 @@ function vCupOne(id,t){const f=fixture(id,t);
     h('button',{class:'wide',onclick:()=>askPin(t.by,async pin=>{if(await send('deleteTournament',{id,pin})){cupView='list';render();toast('Torneo borrado',true)}})},'Borrar torneo')]}
 
 function vPlayers(){const ps=Object.entries(data.players).sort((a,b)=>a[1].name.localeCompare(b[1].name));
-  return [h('h1',null,'Jugadores'),ps.map(([id,p])=>h('div',{class:'card row'},h('b',{class:'g'},p.name))),
+  return [h('h1',null,'Jugadores'),ps.map(([id,p])=>h('div',{class:'card row'},h('b',{class:'g'},p.name),h('button',{onclick:()=>changePin(id)},'Cambiar PIN'))),
     h('button',{class:'pri wide',onclick:newPlayer},'+ Registrarme'),
     h('p',{class:'mute',style:'margin-top:12px'},window.DEMO?'Modo prueba: los datos quedan solo en este teléfono.':'Pasale el link de esta app a tus amigos para que se registren.')]}
 /* cartel para tenerla en el inicio: solo en la versión con ícono y si todavía no está instalada */
@@ -339,9 +377,9 @@ function installCard(){let off=hideInstall.done;try{off=off||localStorage.getIte
     h('ol',null,h('li',null,'Tocá los tres puntitos ',h('b',null,'⋮'),' de Chrome.'),h('li',null,'Tocá ',h('b',null,'Agregar a la pantalla principal'),'.')))}
 
 function render(){if(!ready)return;
-  $('app').replaceChildren(...[PRUEBA&&!(view==='play'&&live)&&h('div',{class:'card'},h('b',{class:'gold'},'🧪 Modo prueba'),h('div',{class:'mute'},'Nada de esto cuenta en las estadísticas reales. El DNI de cada jugador aparece cuando te lo pide.'),
-    h('button',{class:'wide',onclick:()=>confirmBox('¿Borrar los partidos y torneos de prueba y empezar de cero?',async()=>{if(await send('reset')){live=null;saveLive();cupView='list';render()}})},'Empezar la prueba de cero')),view==='play'&&!live&&installCard(),view==='play'?(live?vGame():vSetup()):view==='history'?vHistory():view==='stats'?vStats():view==='cup'?vCup():vPlayers()].flat(4).filter(Boolean));
-  $('nav').replaceChildren(...[['play','Anotar','🔥'],['cup','Torneo','🏅'],['history','Partidos','📜'],['stats','Stats','🏆'],['players','Jugadores','👥']].map(([v,t,i])=>h('button',{class:view===v?'on':'',onclick:()=>{view=v;render();scrollTo(0,0);if(v!=='play')refresh()}},h('span',{class:'ico'},i),t)))}
+  $('app').replaceChildren(...[PRUEBA&&!(view==='play'&&live)&&h('div',{class:'card'},h('b',{class:'gold'},'🧪 Modo prueba'),h('div',{class:'mute'},'Nada de esto cuenta en las estadísticas reales. El PIN de cada jugador aparece cuando te lo pide.'),
+    h('button',{class:'wide',onclick:()=>confirmBox('¿Borrar los partidos y torneos de prueba y empezar de cero?',async()=>{if(await send('reset')){live=null;saveLive();cupView='list';render()}})},'Empezar la prueba de cero')),view==='play'&&!live&&installCard(),view==='play'?(live?vGame():vSetup()):view==='paper'&&paper?vPaper():view==='history'||view==='paper'?vHistory():view==='stats'?vStats():view==='cup'?vCup():vPlayers()].flat(4).filter(Boolean));
+  $('nav').replaceChildren(...[['play','Anotar','🔥'],['cup','Torneo','🏅'],['history','Partidos','📜'],['stats','Stats','🏆'],['players','Jugadores','👥']].map(([v,t,i])=>h('button',{class:view===v||(view==='paper'&&v==='history')?'on':'',onclick:()=>{view=v;render();scrollTo(0,0);if(v!=='play')refresh()}},h('span',{class:'ico'},i),t)))}
 
 
 refresh();
