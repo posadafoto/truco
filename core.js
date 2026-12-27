@@ -56,17 +56,19 @@ const matchOf=id=>data.matches[id]||queue.find(q=>q.id===id)?.match;
 const allMatches=()=>[...Object.entries(data.matches),...queue.filter(q=>!data.matches[q.id]).map(q=>[q.id,{...q.match,cola:true}])];
 
 /* ---------- jugadores ---------- */
-const nameOf=id=>data.players[id]?.name||'(borrado)';
+/* invitado: juega sin registrarse. Su nombre viaja en el id, no suma stats ni puede aprobar */
+const isGuest=id=>String(id).startsWith('inv:'),reg=t=>t.filter(id=>!isGuest(id)),noCount=teams=>teams.some(t=>t.length&&!reg(t).length);
+const nameOf=id=>isGuest(id)?id.slice(4):data.players[id]?.name||'(borrado)';
 const joinY=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+(/^(i|hi)(?!e)/i.test(a[a.length-1])?' e ':' y ')+a[a.length-1];
 const teamName=t=>joinY(t.map(nameOf));
-const avOf=id=>data.players[id]?.av||{c:Math.max(0,Object.keys(data.players).indexOf(id))%10,i:0};
+const avOf=id=>isGuest(id)?{c:9,i:0}:data.players[id]?.av||{c:Math.max(0,Object.keys(data.players).indexOf(id))%10,i:0};
 async function syncPhotos(){const need=Object.entries(data.players).filter(([id,p])=>p.ph&&photos[id]?.v!==p.ph).map(([id,p])=>[id,p.ph]);
   if(!need.length||loadingPhotos)return;loadingPhotos=true;
   try{const r=await call('getPhotos',{ids:need.map(x=>x[0])});need.forEach(([id,v])=>{if(r.photos[id])photos[id]={v,d:r.photos[id]}});store.set('fotos',photos);idle()}catch(e){}
   loadingPhotos=false}
 const photoOf=id=>data.players[id]?.ph?photos[id]?.d:null;
 function face(av,name,img){const e=h('span',{class:'av',style:'background:'+COL[av.c],'aria-hidden':'true'});if(img)e.append(h('img',{src:img,alt:''}));else if(av.i)e.append(svg(FIG[av.i]));else e.append((name||'?').trim().slice(0,2).toUpperCase());return e}
-function avatar(id,plain){const e=face(avOf(id),nameOf(id),photoOf(id));if(!plain){const k=kings();if(k.truco===id)e.append(h('span',{class:'badge'},svg(IC.crown)));if(k.pica===id)e.append(h('span',{class:'badge'},svg(IC.swords)))}return e}
+function avatar(id,plain){const e=face(avOf(id),nameOf(id),photoOf(id));if(isGuest(id))e.classList.add('guest');if(!plain){const k=kings();if(k.truco===id)e.append(h('span',{class:'badge'},svg(IC.crown)));if(k.pica===id)e.append(h('span',{class:'badge'},svg(IC.swords)))}return e}
 const stack=t=>h('span',{class:'stack'},t.map(id=>avatar(id,true)));
 /* vos primero, después los que más juegan */
 function playersSorted(){const n={};allMatches().forEach(([,m])=>m.teams.flat().forEach(p=>n[p]=(n[p]||0)+1));return Object.keys(data.players).sort((a,b)=>(b===me)-(a===me)||(n[b]||0)-(n[a]||0)||nameOf(a).localeCompare(nameOf(b)))}
@@ -80,7 +82,7 @@ function cat(id){const w=wins(id),n=w<=HUM?w:Math.min(CAT.length-1,HUM+Math.floo
 const catLine=id=>{const c=cat(id);return 'Cat. '+(c.n+1)+' · '+c.name};
 function progress(id){const c=cat(id),d=c.n%10+1,k=Math.floor(c.n/10);return h('div',{class:'prog'},h('div',{class:'pb',role:'img','aria-label':d+' de 10 en '+TRAMO[k]},Array.from({length:10},(_,i)=>h('i',{class:i<d?'f':''}))),h('small',null,TRAMO[k]+': '+d+' de 10. '+(c.next?(c.falta===1?'Con una victoria más: ':'Con '+c.falta+' victorias más: ')+c.next:'Llegaste a lo más alto')))}
 /* compara antes y después de que un partido cuente y festeja los ascensos */
-function levels(ids){return Object.fromEntries(ids.map(i=>[i,cat(i).n]))}
+function levels(ids){return Object.fromEntries(reg(ids).map(i=>[i,cat(i).n]))}
 function cheer(before){const up=Object.keys(before).filter(i=>cat(i).n>before[i]);if(!up.length)return;buzz([40,60,40,60,120]);
   sheet('¡Subieron de categoría!'.replace('Subieron',up.length>1?'Subieron':'Subió'),up.map(i=>h('div',{class:'hero'},avatar(i,true),h('div',{class:'g'},h('small',null,nameOf(i)+' ahora es'),h('div',{class:'n'},cat(i).name),h('small',null,'Categoría '+(cat(i).n+1)+' de '+CAT.length)),h('div',{class:'deco'},svg(IC.crown)))),h('button',{class:'pri wide',onclick:close},'¡Grande!'));confetti()}
 function catSheet(){const by={};Object.keys(data.players).forEach(i=>(by[cat(i).n]=by[cat(i).n]||[]).push(i));

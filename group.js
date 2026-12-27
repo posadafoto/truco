@@ -6,11 +6,11 @@ function counted(size){return Object.values(data.matches).filter(m=>m.by&&(!size
 function stats(size){const P={},pairs={},D={},vs={},F={};let big=null;
   const row=(o,k)=>o[k]||(o[k]={pj:0,g:0,pf:0,pc:0,streak:0,best:0,shots:0}),du=()=>({j:0,g:0,e:0,p:0,f:0,c:0});
   counted(size).forEach(m=>{const df=m.score[m.winner]-m.score[1-m.winner];if(!big||df>big.d)big={d:df,m};
-    m.teams.forEach((t,i)=>{const won=m.winner===i,sum=r=>{r.pj++;r.g+=won?1:0;r.pf+=m.score[i];r.pc+=m.score[1-i]};
-      t.forEach(id=>{const r=row(P,id);sum(r);r.shots+=m.shots?.[id]||0;r.streak=won?Math.max(r.streak,0)+1:Math.min(r.streak,0)-1;r.best=Math.max(r.best,r.streak);
-        const f=F[id]||(F[id]={mate:{},riv:{}}),add=(o,k)=>{const x=o[k]||(o[k]={j:0,g:0});x.j++;x.g+=won?1:0};t.forEach(x=>x!==id&&add(f.mate,x));m.teams[1-i].forEach(x=>add(f.riv,x))});
-      if(t.length>1)sum(row(pairs,[...t].sort().join('|')))});
-    (m.duels||[]).forEach(d=>[[d.a,d.b,d.pa,d.pb],[d.b,d.a,d.pb,d.pa]].forEach(([a,b,f,c])=>{for(const r of [D[a]||(D[a]=du()),vs[a+'|'+b]||(vs[a+'|'+b]=du())]){r.j++;r.f+=f;r.c+=c;r[f>c?'g':f<c?'p':'e']++}}))});
+    m.teams.forEach((t,i)=>{const won=m.winner===i,who=reg(t),sum=r=>{r.pj++;r.g+=won?1:0;r.pf+=m.score[i];r.pc+=m.score[1-i]};
+      who.forEach(id=>{const r=row(P,id);sum(r);r.shots+=m.shots?.[id]||0;r.streak=won?Math.max(r.streak,0)+1:Math.min(r.streak,0)-1;r.best=Math.max(r.best,r.streak);
+        const f=F[id]||(F[id]={mate:{},riv:{}}),add=(o,k)=>{const x=o[k]||(o[k]={j:0,g:0});x.j++;x.g+=won?1:0};who.forEach(x=>x!==id&&add(f.mate,x));reg(m.teams[1-i]).forEach(x=>add(f.riv,x))});
+      if(t.length>1&&who.length===t.length)sum(row(pairs,[...t].sort().join('|')))});
+    (m.duels||[]).forEach(d=>[[d.a,d.b,d.pa,d.pb],[d.b,d.a,d.pb,d.pa]].forEach(([a,b,f,c])=>{if(isGuest(a))return;for(const r of [D[a]||(D[a]=du()),...(isGuest(b)?[]:[vs[a+'|'+b]||(vs[a+'|'+b]=du())])]){r.j++;r.f+=f;r.c+=c;r[f>c?'g':f<c?'p':'e']++}}))});
   return {P,pairs,D,vs,F,big}}
 const byPct=(a,b)=>b[1].g/b[1].pj-a[1].g/a[1].pj||b[1].g-a[1].g;
 const byDuel=(a,b)=>b[1].g/b[1].j-a[1].g/a[1].j||(b[1].f-b[1].c)-(a[1].f-a[1].c);
@@ -107,7 +107,7 @@ function matchCard(id,m){const ok=m.ok||[null,null];return h('div',{class:'card'
       !m.cola&&h('button',{class:'icon ghost','aria-label':'Opciones del partido',style:'margin:-8px -8px -8px 0',onclick:()=>menu(teamName(m.teams[0])+' contra '+teamName(m.teams[1]),[['share','Compartir el resultado',()=>shareMatch(m)],['trash','Borrar el partido',()=>delMatch(id,m),'danger']])},ic('dots'))),
     m.teams.map((t,i)=>h('div',{class:'mt'+(m.winner===i?' w':'')},stack(t),h('span',{class:'g'},teamName(t)),h('b',{class:'n'},m.score[i]))),
     m.cola?h('p',{class:'goldtxt'},'Guardado en este celu. Esperando señal.'):!m.by&&h('div',{style:'margin-top:6px;border-top:1px solid var(--line)'},[0,1].map(i=>h('div',{class:'ok',style:'padding:8px 0'},h('span',{class:'g soft'},ok[i]?'Aprobó '+nameOf(ok[i]):'Falta que apruebe '+(m.teams[i].length>1?'uno de ':'')+(m.teams[i].length>1?m.teams[i].map(nameOf).join(' / '):teamName(m.teams[i]))),ok[i]?h('span',{class:'goldtxt'},ic('check')):h('button',{class:m.teams[i].includes(me)?'pri':'',onclick:()=>approve(id,m,i,false)},'Aprobar')))))}
-function delMatch(id,m){confirmBox('¿Borrar el partido?','Deja de contar para todos. Lo tiene que confirmar uno de cada equipo con su PIN.','Sí, borrar',()=>{const pins=[];const step=i=>pickPlayer('Borrar: '+(i?'segundo equipo':'primer equipo'),'¿Quién confirma?',m.teams[i],p=>withPin(p,async pin=>{if(!i){if(!await send('checkPin',{id:p,pin}))return false;pins.push({id:p,pin});setTimeout(()=>step(1),0);return true}
+function delMatch(id,m){confirmBox('¿Borrar el partido?','Deja de contar para todos. Lo tiene que confirmar uno de cada equipo con su PIN.','Sí, borrar',()=>{const pins=[];const step=i=>pickPlayer('Borrar: '+(i?'segundo equipo':'primer equipo'),'¿Quién confirma?',reg(m.teams[i]),p=>withPin(p,async pin=>{if(!i){if(!await send('checkPin',{id:p,pin}))return false;pins.push({id:p,pin});setTimeout(()=>step(1),0);return true}
     if(!await send('deleteMatch',{id,pins:[pins[0],{id:p,pin}]}))return false;setTimeout(()=>{render();toast('Partido borrado',true)},0);return true}));step(0)},true)}
 function vHistory(){const l=allMatches().sort((a,b)=>b[1].date-a[1].date),p=l.filter(([,m])=>!m.by).sort((a,b)=>myTurn(b[1])-myTurn(a[1])),d=l.filter(([,m])=>m.by);
   return [h('h1',null,'Partidos'),!l.length?emptyBox('list','Todavía no hay partidos','Jueguen uno o carguen uno que anotaron en papel.','Jugar un partido',()=>go('play')):null,
