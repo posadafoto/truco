@@ -76,7 +76,7 @@ function vSetup(){
     h('h2',null,'A cuánto'),seg(setup,'target',[[15,'15'],[30,'30']]),
     setup.size===6&&[h('h2',null,'Pica pica'),seg(setup,'pica',[['diferencia','A diferencia'],['suma','A suma']]),
       h('div',{class:'row',style:'margin-top:10px'},h('span',null,'Se juega de'),numSel('Desde',setup.from,0,setup.to-1,v=>{setup.from=v;render()}),h('span',null,'a'),numSel('Hasta',setup.to,setup.from+1,setup.target,v=>{setup.to=v;render()}),h('span',null,'puntos'))],
-    ps.length<setup.size&&h('p',{class:'card'},'Necesitás al menos '+setup.size+' jugadores cargados.'),
+    ps.length<setup.size&&h('p',{class:'card',style:'margin-top:12px'},'Necesitás al menos '+setup.size+' jugadores cargados.'),
     [0,1].map(i=>[h('h2',null,'Equipo '+(i+1)+' ('+setup.teams[i].length+'/'+n+')'),
       h('div',{class:'row'},ps.filter(([id])=>!setup.teams[1-i].includes(id)).map(([id,p])=>h('button',{class:setup.teams[i].includes(id)?'on':'',onclick:()=>pick(i,id)},p.name)))]),
     h('button',{class:'wide',onclick:newPlayer},'+ Registrar jugador'),
@@ -373,7 +373,9 @@ function installCard(){let off=hideInstall.done;try{off=off||localStorage.getIte
   if(!ios&&!android&&!installer)return null;
   return h('div',{class:'card inst'},h('div',{class:'row'},h('img',{src:'icono-180.png',alt:'',width:54,height:54}),h('b',{class:'g'},'Ponela en tu inicio'),h('button',{'aria-label':'Cerrar',onclick:hideInstall},'✕')),
     installer?h('button',{class:'pri wide',onclick:()=>{const e=installer;installer=null;e.prompt();e.userChoice.then(()=>render())}},'📲 Instalar'):
-    ios?h('ol',null,h('li',null,'Abrila en ',h('b',null,'Safari'),'.'),h('li',null,'Tocá ',h('b',null,'Compartir'),' (el cuadrado con la flecha ↑). Si no lo ves, está en los ',h('b',null,'•••'),'.'),h('li',null,'Bajá y tocá ',h('b',null,'Agregar a inicio'),', y después ',h('b',null,'Agregar'),'.')):
+    ios?h('ol',null,h('li',null,'Abrila en ',h('b',null,'Safari'),'.'),
+      h('li',null,'Tocá ',h('b',null,'Compartir'),' (el cuadrado con la flecha ↑). Si no lo ves, buscalo en los menús ',h('b',null,'≡'),' o ',h('b',null,'•••'),' de la barra.'),
+      h('li',null,'Tocá ',h('b',null,'Ver más'),' (la flechita ⌄).'),h('li',null,'Tocá ',h('b',null,'Agregar a Inicio'),' y después ',h('b',null,'Agregar'),'.')):
     h('ol',null,h('li',null,'Tocá los tres puntitos ',h('b',null,'⋮'),' de Chrome.'),h('li',null,'Tocá ',h('b',null,'Agregar a la pantalla principal'),'.')))}
 
 function render(){if(!ready)return;
