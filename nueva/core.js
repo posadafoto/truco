@@ -12,7 +12,7 @@ const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
 function toast(t,good){const e=$('toast');e.textContent=t;e.className=good?'good':'';e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3800)}
 
 /* ---------- íconos propios ---------- */
-const IC={fos:'<path d="M5 20 16 7"/><ellipse cx="17.5" cy="5.300" rx="3" ry="2.200" transform="rotate(-50 17.500 5.300)" fill="currentColor"/><path d="M4 4v6M4 4h5"/>',
+const IC={user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.500-6 8-6s8 2 8 6"/>',fos:'<path d="M5 20 16 7"/><ellipse cx="17.5" cy="5.300" rx="3" ry="2.200" transform="rotate(-50 17.500 5.300)" fill="currentColor"/><path d="M4 4v6M4 4h5"/>',
 cup:'<path d="M7 3h10v6a5 5 0 0 1-10 0zM7 5H3.500c0 3.500 1.500 5 4 5.200M17 5h3.500c0 3.500-1.500 5-4 5.200M12 14v4M8 21h8M9.500 18h5"/>',
 list:'<path d="M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 0 2 2H8a2 2 0 0 1-2-2zM6 17H3v2a2 2 0 0 0 2 2h3M9.500 8h6M9.500 12h6"/>',
 bars:'<path d="M4 21h16M6 21v-7h3v7M10.500 21V8h3v13M15 21v-10h3v10M9 4l3-2 3 2"/>',
@@ -119,6 +119,10 @@ function newPlayer(){const n=Object.keys(data.players).length;
 function editName(id){const full=field('Tu nombre',40,()=>ok(),{autocapitalize:'words',value:data.players[id].full||''});
   const ok=()=>{const real=full.value.trim();if(real.length<2)return toast('Falta tu nombre');full.blur();withPin(id,async pin=>{const r=await send('setName',{id,pin,full:real});if(r){close();setTimeout(()=>{render();toast('Nombre guardado',true)},0)}return r})};
   sheet('El nombre de '+nameOf(id),h('div',{class:'row',style:'margin-top:4px'},full),h('button',{class:'pri wide',onclick:ok},'Guardar'));setTimeout(()=>full.focus(),50)}
+function editNick(id){const nick=field('Tu nickname',16,()=>ok(),{value:nameOf(id)});
+  const ok=()=>{const name=nick.value.trim();if(!norm(name))return toast('Falta tu nickname');const other=Object.entries(data.players).find(([k,p])=>k!==id&&norm(p.name)===norm(name));if(other)return toast(other[1].name+' ya está usado');nick.blur();
+    withPin(id,async pin=>{const r=await send('setNick',{id,pin,name});if(r){close();setTimeout(()=>{render();toast('Ahora sos '+name,true)},0)}return r})};
+  sheet('Cambiar el nickname',h('p',{class:'soft'},'Tus partidos y stats quedan iguales.'),h('div',{class:'row',style:'margin-top:12px'},nick),h('button',{class:'pri wide',onclick:ok},'Guardar'));setTimeout(()=>nick.focus(),50)}
 function iAm(id,quiet){me=id;store.set('yo',id);if(!quiet){toast('Listo, este celu es de '+nameOf(id),true);render()}}
 
 /* ---------- pantalla siempre encendida mientras se anota ---------- */
@@ -129,10 +133,10 @@ async function wake(){const on=view==='play'&&live&&document.visibilityState==='
 /* ---------- navegación ---------- */
 const pend=()=>allMatches().filter(([,m])=>!m.by&&!m.cola&&(!me||myTurn(m)));
 function myTurn(m){const s=m.teams[0].includes(me)?0:m.teams[1].includes(me)?1:-1;return s>=0&&!(m.ok||[])[s]}
-function drawNav(){const n=pend().length;$('nav').replaceChildren(...[['play','Jugar','fos'],['cup','Torneos','cup'],['history','Partidos','list'],['stats','Ranking','bars'],['players','Jugadores','team']].map(([v,t,i])=>
-  h('button',{'aria-current':view===v||(v==='history'&&view==='paper')||(v==='play'&&view==='watch')?'page':null,onclick:()=>go(v)},ic(i),t,v==='history'&&n>0&&h('span',{class:'cnt','aria-label':n+' por aprobar'},n))))}
+function drawNav(){const n=pend().length;$('nav').replaceChildren(...[['play','Jugar','fos'],['cup','Torneos','cup'],['history','Partidos','list'],['stats','Ranking','bars'],['me','Perfil','user']].map(([v,t,i])=>
+  h('button',{'aria-current':view===v||(v==='history'&&view==='paper')||(v==='play'&&view==='watch')||(v==='me'&&view==='players')?'page':null,onclick:()=>go(v)},ic(i),t,v==='history'&&n>0&&h('span',{class:'cnt','aria-label':n+' por aprobar'},n))))}
 function go(v){if(v==='play'&&fin?.saved){fin=null;paper=null}view=v;if(v==='cup')cupView='list';render();scrollTo(0,0);refresh()}
 function emptyBox(icon,title,text,btn,f){return h('div',{class:'card empty'},svg(IC[icon],'i'),h('h2',{style:'margin:0 0 4px'},title),h('p',{class:'soft'},text),btn&&h('button',{class:'pri wide',onclick:f},btn))}
-function render(){const y=scrollY,V={play:()=>fin?vWin():live?vGame():vHome(),watch:vWatch,paper:vPaper,cup:vCup,history:vHistory,stats:vStats,players:vPlayers};
+function render(){const y=scrollY,V={play:()=>fin?vWin():live?vGame():vHome(),watch:vWatch,paper:vPaper,cup:vCup,history:vHistory,stats:vStats,players:vPlayers,me:vProfile};
   document.body.className=document.body.className.replace(/\bbar\b/,'').trim();
   $('app').replaceChildren(...[offline&&h('div',{class:'off'},live?'Sin señal. Seguí anotando tranquilo: se guarda en este celu.':'Sin señal. Estás viendo lo último guardado.'),V[view]()].flat(5).filter(x=>x&&x!==true));drawNav();scrollTo(0,y);wake()}

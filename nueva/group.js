@@ -1,7 +1,7 @@
 'use strict';
 /* ---------- estadísticas (solo partidos aprobados) ---------- */
 const MIN=3,MIN_D=5; // partidos y duelos mínimos para pelear por una corona
-let filt=0,tab='rank',sortBy='g',who=null;
+let filt=0,tab='rank',sortBy='g';
 function counted(size){return Object.values(data.matches).filter(m=>m.by&&(!size||m.size===size)).sort((a,b)=>a.date-b.date)}
 function stats(size){const P={},pairs={},D={},vs={},F={};let big=null;
   const row=(o,k)=>o[k]||(o[k]={pj:0,g:0,pf:0,pc:0,streak:0,best:0,shots:0}),du=()=>({j:0,g:0,e:0,p:0,f:0,c:0});
@@ -25,9 +25,9 @@ const line=(i,id,sub,num)=>h('button',{class:'item'+(id===me?' me':''),onclick:(
 const box=rows=>h('div',{class:'card',style:'padding:4px 14px'},rows);
 
 function vStats(){const st=stats(filt),{P}=st,ps=Object.entries(P);
-  const T={rank:tRank,ficha:()=>who&&P[who]||me&&P[me]?ficha(who&&P[who]?who:me,st):emptyBox('team','Tu ficha','Cuando juegues tu primer partido aprobado vas a ver acá tus números.',me?null:'Decir quién soy',()=>{view='players';render()}),pica:tPica,shots:tShots};
-  return [h('h1',null,'Ranking'),h('div',{class:'seg',role:'tablist','aria-label':'Secciones'},[['rank','General'],['ficha','Mi ficha'],['pica','Pica pica'],['shots','Shots']].map(([v,t])=>h('button',{role:'tab','aria-pressed':tab===v?'true':'false','aria-selected':tab===v?'true':'false',onclick:()=>{tab=v;who=null;render()}},t))),
-    h('div',{style:'height:14px'}),!counted(0).length&&tab!=='ficha'?emptyBox('bars','Todavía no hay ranking','Se arma solo con los partidos aprobados por los dos equipos.','Jugar un partido',()=>go('play')):T[tab](st,ps)]}
+  const T={rank:tRank,pica:tPica,shots:tShots};
+  return [h('h1',null,'Ranking'),h('div',{class:'seg',role:'tablist','aria-label':'Secciones'},[['rank','General'],['pica','Pica pica'],['shots','Shots']].map(([v,t])=>h('button',{role:'tab','aria-pressed':tab===v?'true':'false','aria-selected':tab===v?'true':'false',onclick:()=>{tab=v;render()}},t))),
+    h('div',{style:'height:14px'}),!counted(0).length?emptyBox('bars','Todavía no hay ranking','Se arma solo con los partidos aprobados por los dos equipos.','Jugar un partido',()=>go('play')):T[tab](st,ps)]}
 const sizeSeg=()=>seg([[0,'Todos'],[2,'De 2'],[4,'De 4'],[6,'De 6']],filt,v=>filt=v,'Tipo de partido');
 function tRank(st,ps){const {pairs,P,big}=st,k=ps.filter(([,r])=>r.pj>=MIN&&r.g).sort(byPct)[0];
   const S={g:['Ganados',(a,b)=>b[1].g-a[1].g||byPct(a,b),r=>r.g,r=>pct(r.g,r.pj)+' de '+pl(r.pj,'partido','partidos')],p:['+Puntos',(a,b)=>(b[1].pf-b[1].pc)-(a[1].pf-a[1].pc),r=>sign(r.pf-r.pc),r=>r.pf+' a favor, '+r.pc+' en contra'],c:['Categoría',(a,b)=>cat(b[0]).w-cat(a[0]).w,(r,id)=>cat(id).n+1,(r,id)=>cat(id).name]};
@@ -67,11 +67,21 @@ function ficha(id,st){const {P,D,vs,F}=st,r=P[id],x=F[id],d=D[id],kv=(a,b)=>b&&h
 
 /* ---------- jugadores ---------- */
 function vPlayers(){const ids=playersSorted();
-  return [h('h1',null,'Jugadores'),!ids.length?emptyBox('team','Todavía no hay nadie','Registrate vos y pasales el link a tus amigos.','Registrarme',newPlayer):[!me&&whoCard(),box(ids.map(id=>h('button',{class:'item'+(id===me?' me':''),onclick:()=>playerSheet(id)},avatar(id),h('span',{class:'g'},h('b',null,nameOf(id)+(id===me?' (vos)':'')),h('small',null,catLine(id)))))),
+  return [h('div',{class:'top'},h('button',{class:'icon','aria-label':'Volver',onclick:()=>go('me')},ic('back')),h('h1',{style:'margin:0'},'Jugadores')),!ids.length?emptyBox('team','Todavía no hay nadie','Registrate vos y pasales el link a tus amigos.','Registrarme',newPlayer):[!me&&whoCard(),box(ids.map(id=>h('button',{class:'item'+(id===me?' me':''),onclick:()=>playerSheet(id)},avatar(id),h('span',{class:'g'},h('b',null,nameOf(id)+(id===me?' (vos)':'')),h('small',null,catLine(id)))))),
     h('button',{class:'pri wide',onclick:newPlayer},'Registrar jugador'),h('button',{class:'wide',onclick:catSheet},'Ver todas las categorías'),h('button',{class:'ghost wide',onclick:()=>share('¡Sumate al truco!',null,location.origin+location.pathname+location.search)},'Invitar a un amigo')]]}
-function playerSheet(id){sheet('',ficha(id,stats(0)),h('div',{class:'menu'},id!==me&&h('button',{onclick:()=>{close();iAm(id)}},ic('check'),'Este soy yo'),
-    h('button',{onclick:()=>avatarSheet(id)},ic('pen'),'Cambiar el dibujo'),h('button',{onclick:()=>editName(id)},ic('pen'),data.players[id].full?'Cambiar el nombre':'Agregar el nombre'),!data.players[id].doc&&h('button',{onclick:()=>addDoc(id)},ic('key'),'Agregar el documento, por si olvida el PIN'),
-    h('button',{onclick:()=>withPin(id,async old=>{if(!await send('checkPin',{id,pin:old}))return false;setTimeout(()=>newPin('PIN nuevo',async pin=>{if(await send('changePin',{id,old,pin})){close();toast('PIN cambiado',true)}}),0);return true})},ic('key'),'Cambiar el PIN'),h('button',{onclick:()=>forgot(id)},ic('undo'),'Olvidé mi PIN')))}
+function changePin(id){withPin(id,async old=>{if(!await send('checkPin',{id,pin:old}))return false;setTimeout(()=>newPin('PIN nuevo',async pin=>{if(await send('changePin',{id,old,pin})){close();toast('PIN cambiado',true)}}),0);return true})}
+function accountButtons(id){const p=data.players[id],b=(icon,t,f)=>h('button',{onclick:f},ic(icon),t);
+  return [b('user','Cambiar el nickname',()=>editNick(id)),b('key','Cambiar el PIN',()=>changePin(id)),b('pen',p.full?'Cambiar el nombre':'Agregar el nombre',()=>editName(id)),b('pen','Cambiar el dibujo',()=>avatarSheet(id)),
+    !p.doc&&b('key','Agregar el documento, por si olvidás el PIN',()=>addDoc(id)),b('undo','Olvidé mi PIN',()=>forgot(id))]}
+function playerSheet(id){sheet('',ficha(id,stats(0)),h('div',{class:'menu'},id!==me&&h('button',{onclick:()=>{close();iAm(id)}},ic('check'),'Este soy yo'),accountButtons(id)))}
+
+/* ---------- mi perfil ---------- */
+function vProfile(){const group=h('button',{class:'wide',onclick:()=>go('players')},'Jugadores del grupo');
+  if(!me||!data.players[me]){const ids=playersSorted();return [h('h1',null,'Mi perfil'),emptyBox('user','¿Quién sos?',ids.length?'Elegí tu nickname para ver tus stats en este celu.':'Registrate para empezar a sumar.','Soy nuevo',newPlayer),
+    h('div',{class:'row wrap',style:'margin-top:12px'},ids.map(id=>h('button',{class:'chip',onclick:()=>iAm(id)},avatar(id,true),nameOf(id)))),ids.length>0&&group]}
+  const [head,...rest]=ficha(me,stats(0));
+  return [h('h1',null,'Mi perfil'),head,h('div',{class:'menu'},accountButtons(me).slice(0,2)),h('h2',null,'Mis stats'),rest,h('h2',null,'Mis datos'),h('div',{class:'menu'},accountButtons(me).slice(2)),group,
+    h('button',{class:'ghost wide',onclick:()=>{me=null;store.set('yo',null);render();scrollTo(0,0)}},'No soy '+nameOf(me))]}
 function avatarSheet(id){const a={...avOf(id)};const draw=()=>sheet('El dibujo de '+nameOf(id),h('div',{class:'c',style:'margin:6px 0 14px'},(f=>(f.style.setProperty('--s','84px'),f))(face(a,nameOf(id)))),
     h('div',{class:'pal'},COL.map((c,i)=>h('button',{'aria-label':'Color '+(i+1),'aria-pressed':a.c===i?'true':'false',onclick:()=>{a.c=i;draw()}},h('span',{class:'av',style:'background:'+c})))),h('div',{style:'height:12px'}),
     h('div',{class:'pal'},FIG.map((f,i)=>h('button',{'aria-label':i?['','Espada','Basto','Oro','Copa','Fósforo','Mate','Shot','Rayo','Corazón'][i]:'Iniciales','aria-pressed':a.i===i?'true':'false',onclick:()=>{a.i=i;draw()}},face({c:a.c,i},nameOf(id))))),
