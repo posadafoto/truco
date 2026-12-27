@@ -32,6 +32,7 @@ const PRUEBA=window.MODO_APP==='MODO_PRUEBA',MODO=PRUEBA?'prueba':'',SUF=PRUEBA?
 const PIN_PRUEBA={Tito:'1111',Chola:'2222',Negro:'3333',Rulo:'4444',Pipa:'5555',Nacha:'6666'};
 const store={get(k,d){try{const v=JSON.parse(localStorage.getItem('truco.'+k+SUF));return v==null?d:v}catch(e){return d}},set(k,v){try{v==null?localStorage.removeItem('truco.'+k+SUF):localStorage.setItem('truco.'+k+SUF,JSON.stringify(v))}catch(e){}}};
 let data=Object.assign({players:{},matches:{},tournaments:{},live:{}},store.get('datos',{}));data.live={};
+let photos=store.get('fotos',{}),loadingPhotos=false;
 let live=store.get('live',null),queue=store.get('cola',[]),me=store.get('yo',null),view='play',offline=false,loaded=Object.keys(data.players).length>0,busy=false,seq=0;
 const DEV=store.get('celu',null)||(()=>{const d=uid();store.set('celu',d);return d})();
 function saveLive(){store.set('live',live);pushLive()}
@@ -39,7 +40,7 @@ async function call(fn,args){let r;
   try{const c=new AbortController(),t=setTimeout(()=>c.abort(),25000);r=await fetch(window.API_URL,{method:'POST',signal:c.signal,body:JSON.stringify({fn,args:args||{},modo:MODO})}).then(x=>x.json());clearTimeout(t)}
   catch(e){const x=Error('Sin señal. Probá de nuevo en un rato.');x.offline=true;offline=true;throw x}
   offline=false;if(r.error)throw Error(r.error.replace(/^.*Error: /,''));return r.ok}
-function take(d){if(d.players){data={players:d.players,matches:d.matches,tournaments:d.tournaments||{},live:d.live||{}};loaded=true;queue=queue.filter(q=>!data.matches[q.id]);store.set('cola',queue);store.set('datos',{players:data.players,matches:data.matches,tournaments:data.tournaments})}else if(d.live)data.live=d.live}
+function take(d){if(d.players){data={players:d.players,matches:d.matches,tournaments:d.tournaments||{},live:d.live||{}};loaded=true;queue=queue.filter(q=>!data.matches[q.id]);store.set('cola',queue);store.set('datos',{players:data.players,matches:data.matches,tournaments:data.tournaments});syncPhotos()}else if(d.live)data.live=d.live}
 /* acción de una persona: bloquea hasta la respuesta y avisa si algo falla */
 async function send(fn,args,quiet){if(busy)return false;busy=true;seq++;document.body.classList.add('busy');
   try{take(await call(fn,args));return true}catch(e){send.err=e;if(!quiet)toast(e.message);return false}
@@ -59,8 +60,13 @@ const nameOf=id=>data.players[id]?.name||'(borrado)';
 const joinY=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+(/^(i|hi)(?!e)/i.test(a[a.length-1])?' e ':' y ')+a[a.length-1];
 const teamName=t=>joinY(t.map(nameOf));
 const avOf=id=>data.players[id]?.av||{c:Math.max(0,Object.keys(data.players).indexOf(id))%10,i:0};
-function face(av,name){const e=h('span',{class:'av',style:'background:'+COL[av.c],'aria-hidden':'true'});if(av.i)e.append(svg(FIG[av.i]));else e.append((name||'?').trim().slice(0,2).toUpperCase());return e}
-function avatar(id,plain){const e=face(avOf(id),nameOf(id));if(!plain){const k=kings();if(k.truco===id)e.append(h('span',{class:'badge'},svg(IC.crown)));if(k.pica===id)e.append(h('span',{class:'badge'},svg(IC.swords)))}return e}
+async function syncPhotos(){const need=Object.entries(data.players).filter(([id,p])=>p.ph&&photos[id]?.v!==p.ph).map(([id,p])=>[id,p.ph]);
+  if(!need.length||loadingPhotos)return;loadingPhotos=true;
+  try{const r=await call('getPhotos',{ids:need.map(x=>x[0])});need.forEach(([id,v])=>{if(r.photos[id])photos[id]={v,d:r.photos[id]}});store.set('fotos',photos);idle()}catch(e){}
+  loadingPhotos=false}
+const photoOf=id=>data.players[id]?.ph?photos[id]?.d:null;
+function face(av,name,img){const e=h('span',{class:'av',style:'background:'+COL[av.c],'aria-hidden':'true'});if(img)e.append(h('img',{src:img,alt:''}));else if(av.i)e.append(svg(FIG[av.i]));else e.append((name||'?').trim().slice(0,2).toUpperCase());return e}
+function avatar(id,plain){const e=face(avOf(id),nameOf(id),photoOf(id));if(!plain){const k=kings();if(k.truco===id)e.append(h('span',{class:'badge'},svg(IC.crown)));if(k.pica===id)e.append(h('span',{class:'badge'},svg(IC.swords)))}return e}
 const stack=t=>h('span',{class:'stack'},t.map(id=>avatar(id,true)));
 /* vos primero, después los que más juegan */
 function playersSorted(){const n={};allMatches().forEach(([,m])=>m.teams.flat().forEach(p=>n[p]=(n[p]||0)+1));return Object.keys(data.players).sort((a,b)=>(b===me)-(a===me)||(n[b]||0)-(n[a]||0)||nameOf(a).localeCompare(nameOf(b)))}

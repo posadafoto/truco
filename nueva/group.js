@@ -71,7 +71,7 @@ function vPlayers(){const ids=playersSorted();
     h('button',{class:'pri wide',onclick:newPlayer},'Registrar jugador'),h('button',{class:'wide',onclick:catSheet},'Ver todas las categorías'),h('button',{class:'ghost wide',onclick:()=>share('¡Sumate al truco!',null,location.origin+location.pathname+location.search)},'Invitar a un amigo')]]}
 function changePin(id){withPin(id,async old=>{if(!await send('checkPin',{id,pin:old}))return false;setTimeout(()=>newPin('PIN nuevo',async pin=>{if(await send('changePin',{id,old,pin})){close();toast('PIN cambiado',true)}}),0);return true})}
 function accountButtons(id){const p=data.players[id],b=(icon,t,f)=>h('button',{onclick:f},ic(icon),t);
-  return [b('user','Cambiar el nickname',()=>editNick(id)),b('key','Cambiar el PIN',()=>changePin(id)),b('pen',p.full?'Cambiar el nombre':'Agregar el nombre',()=>editName(id)),b('pen','Cambiar el dibujo',()=>avatarSheet(id)),
+  return [b('user','Cambiar el nickname',()=>editNick(id)),b('key','Cambiar el PIN',()=>changePin(id)),b('pen',p.ph?'Cambiar la foto':'Poner foto de perfil',()=>avatarSheet(id)),b('pen',p.full?'Cambiar el nombre':'Agregar el nombre',()=>editName(id)),
     !p.doc&&b('key','Agregar el documento, por si olvidás el PIN',()=>addDoc(id)),b('undo','Olvidé mi PIN',()=>forgot(id))]}
 function playerSheet(id){sheet('',ficha(id,stats(0)),h('div',{class:'menu'},id!==me&&h('button',{onclick:()=>{close();iAm(id)}},ic('check'),'Este soy yo'),accountButtons(id)))}
 
@@ -80,12 +80,26 @@ function vProfile(){const group=h('button',{class:'wide',onclick:()=>go('players
   if(!me||!data.players[me]){const ids=playersSorted();return [h('h1',null,'Mi perfil'),emptyBox('user','¿Quién sos?',ids.length?'Elegí tu nickname para ver tus stats en este celu.':'Registrate para empezar a sumar.','Soy nuevo',newPlayer),
     h('div',{class:'row wrap',style:'margin-top:12px'},ids.map(id=>h('button',{class:'chip',onclick:()=>iAm(id)},avatar(id,true),nameOf(id)))),ids.length>0&&group]}
   const [head,...rest]=ficha(me,stats(0));
-  return [h('h1',null,'Mi perfil'),head,h('div',{class:'menu'},accountButtons(me).slice(0,2)),h('h2',null,'Mis stats'),rest,h('h2',null,'Mis datos'),h('div',{class:'menu'},accountButtons(me).slice(2)),group,
+  return [h('h1',null,'Mi perfil'),head,h('div',{class:'menu'},accountButtons(me).slice(0,3)),h('h2',null,'Mis stats'),rest,h('h2',null,'Mis datos'),h('div',{class:'menu'},accountButtons(me).slice(3)),group,
     h('button',{class:'ghost wide',onclick:()=>{me=null;store.set('yo',null);render();scrollTo(0,0)}},'No soy '+nameOf(me))]}
-function avatarSheet(id){const a={...avOf(id)};const draw=()=>sheet('El dibujo de '+nameOf(id),h('div',{class:'c',style:'margin:6px 0 14px'},(f=>(f.style.setProperty('--s','84px'),f))(face(a,nameOf(id)))),
-    h('div',{class:'pal'},COL.map((c,i)=>h('button',{'aria-label':'Color '+(i+1),'aria-pressed':a.c===i?'true':'false',onclick:()=>{a.c=i;draw()}},h('span',{class:'av',style:'background:'+c})))),h('div',{style:'height:12px'}),
-    h('div',{class:'pal'},FIG.map((f,i)=>h('button',{'aria-label':i?['','Espada','Basto','Oro','Copa','Fósforo','Mate','Shot','Rayo','Corazón'][i]:'Iniciales','aria-pressed':a.i===i?'true':'false',onclick:()=>{a.i=i;draw()}},face({c:a.c,i},nameOf(id))))),
-    h('button',{class:'pri wide',onclick:()=>withPin(id,async pin=>{const ok=await send('setAvatar',{id,pin,av:a});if(ok)setTimeout(render,0);return ok})},'Guardar'));draw()}
+/* recorta al centro y achica: la foto pesa unos pocos KB */
+const shrink=file=>new Promise((ok,no)=>{const u=URL.createObjectURL(file),i=new Image();
+  i.onload=()=>{const s=Math.min(i.naturalWidth,i.naturalHeight),c=document.createElement('canvas');c.width=c.height=160;c.getContext('2d').drawImage(i,(i.naturalWidth-s)/2,(i.naturalHeight-s)/2,s,s,0,0,160,160);URL.revokeObjectURL(u);
+    let q=.8,d=c.toDataURL('image/jpeg',q);while(d.length>28000&&q>.3){q-=.1;d=c.toDataURL('image/jpeg',q)}ok(d)};
+  i.onerror=()=>{URL.revokeObjectURL(u);no()};i.src=u});
+function avatarSheet(id){const a={...avOf(id)};let pic=null,drawing=false;
+  const big=f=>(f.style.setProperty('--s','112px'),f);
+  const savePhoto=(photo,msg)=>withPin(id,async pin=>{const ok=await send('setPhoto',{id,pin,photo});if(ok){if(photo)photos[id]={v:data.players[id].ph,d:photo};else delete photos[id];store.set('fotos',photos);setTimeout(()=>{render();toast(msg,true)},0)}return ok});
+  const input=h('input',{type:'file',accept:'image/*',class:'file','aria-label':'Elegir una foto',onchange:async e=>{const f=e.target.files[0];if(!f)return;try{pic=await shrink(f);drawing=false;draw()}catch(x){toast('No se pudo abrir esa imagen. Probá con otra.')}e.target.value=''}});
+  const draw=()=>{const cur=photoOf(id);sheet('Foto de '+nameOf(id),h('div',{class:'c',style:'margin:6px 0 14px'},big(face(a,nameOf(id),drawing?null:pic||cur))),
+    pic&&!drawing&&h('button',{class:'pri wide',onclick:()=>savePhoto(pic,'Foto guardada')},'Guardar la foto'),
+    h('button',{class:pic?'wide':'pri wide',onclick:()=>input.click()},pic||cur?'Elegir otra foto':'Sacar o elegir una foto'),input,
+    !pic&&data.players[id].ph&&h('button',{class:'ghost wide',onclick:()=>savePhoto('','Foto quitada')},'Quitar la foto'),
+    h('p',{class:'soft c',style:'margin-top:8px'},'La ve cualquiera que tenga el link del anotador.'),
+    h('h2',null,'O usá un dibujo'),
+    h('div',{class:'pal'},COL.map((c,i)=>h('button',{'aria-label':'Color '+(i+1),'aria-pressed':a.c===i?'true':'false',onclick:()=>{a.c=i;drawing=true;draw()}},h('span',{class:'av',style:'background:'+c})))),h('div',{style:'height:12px'}),
+    h('div',{class:'pal'},FIG.map((f,i)=>h('button',{'aria-label':i?['','Espada','Basto','Oro','Copa','Fósforo','Mate','Shot','Rayo','Corazón'][i]:'Iniciales','aria-pressed':a.i===i?'true':'false',onclick:()=>{a.i=i;drawing=true;draw()}},face({c:a.c,i},nameOf(id))))),
+    drawing&&h('button',{class:'pri wide',onclick:()=>withPin(id,async pin=>{const ok=await send('setAvatar',{id,pin,av:a,nophoto:true});if(ok){delete photos[id];store.set('fotos',photos);setTimeout(render,0)}return ok})},'Usar este dibujo'))};draw()}
 
 /* ---------- partidos ---------- */
 let shown=20;
