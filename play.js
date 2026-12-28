@@ -99,7 +99,7 @@ function matches(points,isNew){const P=63,sticks=[[24,62,24,12],[20,14,74,14],[7
   const s=svg(o);s.setAttribute('viewBox','12 3 76 '+(3*P+6));return s}
 const buenas=(m,x)=>m.target===30&&x>15;
 function board(m,play){const s=score(m);return h('div',{class:'board'+(m.size===6?' pica':'')},[0,1].map(t=>{const b=buenas(m,s[t]),v=b?s[t]-15:s[t],nw=fresh&&fresh.includes(t);
-  return h('div',{class:'col'},stack(m.teams[t]),h('div',{class:'nm'},teamName(m.teams[t])),h('div',{class:'pts'+(nw?' pop':''),'aria-live':'polite'},s[t]),h('div',{class:'stage'+(b?' b':'')},m.target===30?(b?v+(v===1?' buena':' buenas'):v+(v===1?' mala':' malas')):'de 15'),
+  return h('div',{class:b?'col oro':'col'},stack(m.teams[t]),h('div',{class:'nm'},teamName(m.teams[t])),h('div',{class:'pts'+(nw?' pop':''),'aria-live':'polite'},s[t]),h('div',{class:'stage'+(b?' b':'')},m.target===30?(b?v+(v===1?' buena':' buenas'):v+(v===1?' mala':' malas')):'de 15'),
     play?h('button',{class:'fos','aria-label':'Sumar 1 a '+teamName(m.teams[t]),onclick:()=>addPts(t,1)},matches(v,nw)):h('div',{class:'fos'},matches(v)),
     play&&h('button',{class:'plus','aria-label':'Más 1 para '+teamName(m.teams[t]),onclick:()=>addPts(t,1)},'+1'))}))}
 /* shot por boludita: en cualquier mano, a quien se la haya mandado */

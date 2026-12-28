@@ -47,6 +47,8 @@ input[type=date]{color-scheme:dark;-webkit-appearance:none;appearance:none}
 .col{min-width:0;border:5px solid var(--wood);box-shadow:inset 0 0 0 1px #c98f52,0 8px 20px #0007;border-radius:20px;background:linear-gradient(#0c2b1e,#061810);padding:10px 8px;text-align:center;display:flex;flex-direction:column}
 .nm{font:800 17px/1.15 Alegreya,Georgia,serif;min-height:39px;display:grid;place-items:center;overflow-wrap:anywhere;margin-top:5px}
 .pts{font:800 58px/1 Alegreya,Georgia,serif;font-variant-numeric:lining-nums}.stage{font-size:16px;line-height:22px;color:var(--soft);white-space:nowrap}.stage.b{color:var(--goldtxt);font-weight:700}
+/* en buenas: la columna se prende en dorado */
+.col.oro{border-color:var(--gold);background:linear-gradient(#54420d,#1d1703);box-shadow:inset 0 0 0 1px #fff3c4,0 0 22px #f0c75ecc}.col.oro .pts{color:var(--goldtxt)}.col.oro .stage{align-self:center;background:var(--gold);color:var(--dark);border-radius:999px;padding:0 12px;text-transform:uppercase}
 .fos{background:none!important;border:0;padding:0;width:100%;border-radius:10px;opacity:1!important}.fos svg{display:block;width:100%;max-width:170px;margin:8px auto 6px;max-height:max(170px,calc(100vh - var(--otros)));max-height:max(170px,calc(100dvh - var(--otros)))}
 .plus{width:100%;min-height:60px;font:800 28px/1 'Alegreya Sans',sans-serif;margin-top:auto;background:linear-gradient(#ffdc85,#e3ad40);color:var(--dark)}
 @keyframes cae{from{transform:translateY(-34px) rotate(18deg);opacity:0}60%{opacity:1}}.new{animation:cae .32s cubic-bezier(.3,1.4,.6,1);transform-box:fill-box;transform-origin:center}
