@@ -12,7 +12,7 @@ function stats(size){const P={},pairs={},D={},vs={},F={};let big=null;
       if(t.length>1&&who.length===t.length)sum(row(pairs,[...t].sort().join('|')))});
     (m.duels||[]).forEach(d=>[[d.a,d.b,d.pa,d.pb],[d.b,d.a,d.pb,d.pa]].forEach(([a,b,f,c])=>{if(isGuest(a))return;for(const r of [D[a]||(D[a]=du()),...(isGuest(b)?[]:[vs[a+'|'+b]||(vs[a+'|'+b]=du())])]){r.j++;r.f+=f;r.c+=c;r[f>c?'g':f<c?'p':'e']++}}))});
   return {P,pairs,D,vs,F,big}}
-const byPct=(a,b)=>b[1].g/b[1].pj-a[1].g/a[1].pj||b[1].g-a[1].g;
+const byPct=(a,b)=>b[1].g/b[1].pj-a[1].g/a[1].pj||b[1].g-a[1].g||(b[1].pf-a[1].pf)||0; /* empate: más ganados y, si sigue, más puntos a favor */
 const byDuel=(a,b)=>b[1].g/b[1].j-a[1].g/a[1].j||(b[1].f-b[1].c)-(a[1].f-a[1].c);
 /* las dos coronas: mejor porcentaje entre los que llegan al mínimo */
 let kc=null,kd=null,kg=null;
