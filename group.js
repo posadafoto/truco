@@ -78,7 +78,7 @@ function tPica({D,vs}){const ds=Object.entries(D).sort(byDuel),q=ds.filter(([,r]
     h('h2',null,'Mano a mano'),box(Object.entries(vs).filter(([k])=>{const [a,b]=k.split('|'),x=vs[k];return x.g>x.p||(x.g===x.p&&(x.f>x.c||(x.f===x.c&&a<b)))}).sort((a,b)=>b[1].j-a[1].j).slice(0,20).map(([k,r])=>{const [a,b]=k.split('|');return h('div',{class:'item'},stack([a,b]),h('span',{class:'g'},h('b',{style:'white-space:normal'},r.g===r.p?nameOf(a)+' y '+nameOf(b)+' están iguales':nameOf(a)+' le gana a '+nameOf(b)),h('small',null,pl(r.j,'duelo','duelos')+' · puntos '+r.f+' a '+r.c)),h('span',{class:'num'},r.g+'-'+r.p))}))]}
 function tShots(st,ps){const s=ps.filter(([,r])=>r.shots).sort((a,b)=>b[1].shots-a[1].shots||a[1].pj-b[1].pj);
   if(!s.length)return emptyBox('glass','Nadie cayó todavía','Cuando haya shots de castigo, marquen quién tomó y se arma la lista de la vergüenza.');
-  return [hero('El más castigado',s[0][0],pl(s[0][1].shots,'shot','shots')+' de castigo en '+pl(s[0][1].pj,'partido','partidos')+'. Un papelón.','glass',null,true),box(s.map(([id,r],i)=>line(i,id,(r.shots/r.pj).toFixed(1).replace('.',',')+' por partido',r.shots)))]}
+  return [hero('El más castigado 🥴',s[0][0],pl(s[0][1].shots,'shot','shots')+' de castigo en '+pl(s[0][1].pj,'partido','partidos')+'. Un papelón.','glass',null,true),box(s.map(([id,r],i)=>line(i,id,(r.shots/r.pj).toFixed(1).replace('.',',')+' por partido',r.shots)))]}
 function ficha(id,st){const {P,D,vs,F}=st,r=P[id],x=F[id],d=D[id],kv=(a,b)=>b&&h('div',{class:'kv'},h('span',null,a),h('b',null,b));
   const rel=(o,good)=>{const e=best(o,v=>v.j<2?0:good?v.g/v.j:(v.j-v.g)/v.j,v=>v.j);return e&&nameOf(e[0])+' ('+e[1].g+' de '+e[1].j+')'};
   const mine=Object.fromEntries(Object.entries(vs).filter(([k])=>k.startsWith(id+'|')).map(([k,v])=>[k.split('|')[1],v])),du=good=>{const e=best(mine,v=>good?v.f-v.c:v.c-v.f,v=>v.j);return e&&nameOf(e[0])+' ('+sign(e[1].f-e[1].c)+')'};
@@ -99,7 +99,7 @@ function accountButtons(id){const p=data.players[id],b=(icon,t,f)=>h('button',{o
 function playerSheet(id){sheet('',ficha(id,stats(0)),h('div',{class:'menu'},id!==me&&h('button',{onclick:()=>{close();iAm(id)}},ic('check'),'Este soy yo'),accountButtons(id)))}
 
 /* ---------- mi perfil ---------- */
-function vProfile(){const group=h('button',{class:'wide',onclick:()=>go('players')},'Jugadores del grupo');
+function vProfile(){const group=[h('button',{class:'wide',onclick:()=>go('players')},'Jugadores del grupo'),h('button',{class:'wide','data-s':'none',onclick:()=>{toggleSonido();render()}},mudo()?'Activar los sonidos':'Silenciar los sonidos')];
   if(!me||!data.players[me]){const ids=playersSorted();return [h('h1',null,'Mi perfil'),emptyBox('user','¿Quién sos?',ids.length?'Elegí tu nickname para ver tus stats en este celu.':'Registrate para empezar a sumar.','Soy nuevo',newPlayer),
     h('div',{class:'row wrap',style:'margin-top:12px'},ids.map(id=>h('button',{class:'chip',onclick:()=>iAm(id)},avatar(id,true),nameOf(id)))),ids.length>0&&group]}
   const [head,...rest]=ficha(me,stats(0));

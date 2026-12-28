@@ -30,7 +30,7 @@ function picaOpts(s){const draw=()=>sheet('Pica pica',h('h2',{style:'margin-top:
     s===setup&&isFull(s)&&[h('h2',null,'¿Quién contra quién?'),s.teams[0].map((a,i)=>h('div',{class:'row',style:'margin-top:8px'},h('b',{class:'g'},nameOf(a)),h('span',{class:'soft'},'contra'),rivalSel(s.teams[1],i,draw,nameOf(a))))],
     h('button',{class:'pri wide',onclick:()=>{close();render()}},'Listo'));draw()}
 const picaRow=s=>h('button',{class:'wide row',style:'font-weight:400;text-align:left',onclick:()=>picaOpts(s)},ic('swords'),h('span',{class:'g'},h('b',null,'Pica pica'),' a '+s.pica+', de '+s.from+' a '+s.to),ic('pen'));
-function start(o){fin=null;live={id:uid(),date:Date.now(),events:[],tor:null,...o,teams:o.teams.map(t=>[...t])};store.set('mesa',{size:setup.size,target:setup.target,pica:setup.pica,from:setup.from,to:setup.to});view='play';saveLive();buzz(20);render();scrollTo(0,0)}
+function start(o){fin=null;live={id:uid(),date:Date.now(),events:[],tor:null,...o,teams:o.teams.map(t=>[...t])};store.set('mesa',{size:setup.size,target:setup.target,pica:setup.pica,from:setup.from,to:setup.to});view='play';saveLive();buzz(20);sfx('deal');render();scrollTo(0,0)}
 
 function vHome(){document.body.classList.add('bar');const n=Object.keys(data.players).length,falta=setup.size-setup.teams.flat().length,ok=isFull(setup);
   const last=allMatches().filter(([,m])=>!m.tor&&(!me||m.teams.flat().includes(me))).sort((a,b)=>b[1].date-a[1].date)[0]?.[1];
@@ -63,18 +63,29 @@ let fresh=null,picaT=0;
 function hand(m){const mx=Math.max(...score(m));if(m.size!==6||mx<(m.from??5)||mx>=(m.to??25))return null;
   const e=[...m.events].reverse().find(e=>e.duels||e.hand);return e&&e.duels?'normal':'pica'}
 /* se abre solo, un ratito después del último punto, para poder terminar de anotar la mano */
-function autoPica(){clearTimeout(picaT);picaT=setTimeout(()=>{if(!live||view!=='play'||hand(live)!=='pica'){picaT=0;return}
-  if($('shots')||$('modal').className==='on')return autoPica();picaT=0;buzz([30,50,30]);picaModal()},2500)}
+/* el pica pica se abre solo 10 s después del último punto de la mano común */
+function stopPica(){clearTimeout(picaT);picaT=0}
+function autoPica(ms=10000){stopPica();const id=live.id;picaT=setTimeout(()=>{picaT=0;if(!live||live.id!==id||view!=='play'||!hand(live))return;
+  if($('shots')||$('modal').className==='on')return autoPica(1000);
+  if(hand(live)==='normal'){live.events.push({add:[0,0],hand:true});saveLive();render()}buzz([30,50,30]);picaModal()},ms)}
+/* lo anotado en la última mano, arriba por 10 s. Después de un pica pica se cuenta toda la mano común */
+let ult=null,ultT=0;
+const info=m=>h('div',{class:'g soft'},m.tor&&h('div',{class:'goldtxt'},m.tor.name),'A '+m.target+(m.size===6?' · pica pica a '+m.pica:''));
+const topInfo=m=>ult&&ult.id===m.id&&Date.now()<ult.until?h('div',{class:'g ultima','aria-live':'polite'},h('b',null,sign(ult.add[0])),h('small',null,'última mano'),h('b',null,sign(ult.add[1]))):info(m);
+function showUlt(add){ult={id:live.id,add,until:Date.now()+10000};clearTimeout(ultT);ultT=setTimeout(()=>{if(live)document.querySelector('.ultima')?.replaceWith(info(live))},10000)}
+function mano(delta){const d=live.events.map(e=>!!e.duels).lastIndexOf(true);
+  if(d>=0&&hand(live))return showUlt(live.events.slice(d+1).reduce((a,e)=>[a[0]+e.add[0],a[1]+e.add[1]],[0,0]));
+  const prev=ult&&ult.id===live.id&&Date.now()<ult.until&&!ult.pica?ult.add:[0,0];showUlt([prev[0]+delta[0],prev[1]+delta[1]])}
 function addPts(t,n){const s=score(live);if(n>0&&(s[0]>=live.target||s[1]>=live.target))return;
   n=n>0?Math.min(n,live.target-s[t]):Math.max(n,-s[t]);if(!n)return;
-  const was=Math.max(...s);live.events.push({add:t?[0,n]:[n,0]});fresh=n>0?[t]:null;buzz(18);saveLive();render();fresh=null;checkShots(s);
-  if(picaT||(was<(live.from??5)&&hand(live)==='pica'))autoPica()}
+  live.events.push({add:t?[0,n]:[n,0]});mano(t?[0,n]:[n,0]);fresh=n>0?[t]:null;buzz(18);saveLive();render();fresh=null;checkShots(s);
+  if(n>0&&hand(live))autoPica();else stopPica()}
 /* shots: 1 para el que va segundo cuando el primero entra en buenas (16); al final 2 para el que pierde, 4 si quedó en malas */
 function checkShots(before){const m=live,now=score(m),win=now.findIndex(x=>x>=m.target),max=a=>Math.max(...a);
   if(win>=0){if(max(before)>=m.target)return;const bad=m.target===30&&now[1-win]<=15;return showShots(bad?4:2,m.teams[1-win],bad?'¡Perdieron en malas!':'¡Partido terminado!')}
   if(m.target===30&&max(before)<16&&max(now)>=16&&now[0]!==now[1])showShots(1,m.teams[now[0]<now[1]?0:1],'¡Los otros ya están en buenas!')}
 function glass(i){const s=svg('<ellipse cx="50" cy="122" rx="34" ry="6" fill="#0007"/><path d="M16 10 28 118Q50 124 72 118L84 10Z" fill="#ffffff1f"/><path class="liq" d="M20 34 28.500 104Q50 110 71.500 104L80 34Z" fill="#e8a02e"/><ellipse class="liq" cx="50" cy="34" rx="30" ry="5" fill="#ffd27a"/><path d="M16 10 28 118Q50 124 72 118L84 10" fill="none" stroke="#ffffffc0" stroke-width="3"/><ellipse cx="50" cy="10" rx="34" ry="5" fill="none" stroke="#ffffffd8" stroke-width="3"/><path d="M28 24 35 94" stroke="#ffffff80" stroke-width="4" stroke-linecap="round"/>');s.setAttribute('viewBox','0 0 100 130');s.style.setProperty('--d',i*.18+'s');return s}
-function showShots(n,team,why){$('shots')?.remove();buzz([30,50,30]);
+function showShots(n,team,why){$('shots')?.remove();sfx('shot');buzz([30,50,30]);
   const ev=live.events[live.events.length-1],took=Object.fromEntries(team.map(id=>[id,team.length===1?n:0])),list=h('div',{class:'took'});
   const draw=()=>list.replaceChildren(...team.map(id=>h('div',{class:'row'},avatar(id,true),h('b',{class:'g'},nameOf(id)),h('button',{class:'icon','aria-label':'Un shot menos para '+nameOf(id),disabled:!took[id],onclick:()=>{took[id]--;draw()}},ic('minus')),h('b',{style:'width:26px;text-align:center;font-size:21px'},took[id]),h('button',{class:'icon','aria-label':'Un shot más para '+nameOf(id),disabled:took[id]>=n,onclick:()=>{took[id]++;draw()}},'+'))));draw();
   const box=h('div',{id:'shots',role:'dialog','aria-modal':'true','aria-label':'Shots'},h('p',{style:'font-size:19px'},why),h('div',{class:'gl n'+n},Array.from({length:n},(_,i)=>glass(i))),h('p',{class:'big'},n===1?'¡1 shot de castigo!':'¡'+n+' shots de castigo!'),h('h2',{style:'margin:6px 0'},'para '+teamName(team)),h('p',{class:'soft'},'¿Quién paga? Queda en la lista de la vergüenza. Si nadie toma, seguí de largo.'),list,
@@ -94,23 +105,24 @@ function board(m,play){const s=score(m);return h('div',{class:'board'+(m.size===
 function lastText(m){const e=m.events[m.events.length-1];if(!e)return 'Deshacer';if(e.hand)return 'Deshacer fin de mano';if(e.duels)return 'Deshacer el pica pica';const t=e.add[0]?0:1;return 'Deshacer '+sign(e.add[t])+' de '+teamName(m.teams[t])}
 function vGame(){const m=live,s=score(m),mx=Math.max(...s);if(mx>=m.target)return vWin();
   const turn=hand(m);
-  return [h('div',{class:'top',style:'margin-bottom:8px'},h('div',{class:'g soft'},m.tor&&h('div',{class:'goldtxt'},m.tor.name),'A '+m.target+(m.size===6?' · pica pica a '+m.pica:'')),
-      h('button',{class:'icon','aria-label':'Más opciones',onclick:()=>menu('Opciones del partido',[['minus','Restar 1 a '+teamName(m.teams[0]),()=>addPts(0,-1)],['minus','Restar 1 a '+teamName(m.teams[1]),()=>addPts(1,-1)],m.size===6&&['swords','Cargar un pica pica',picaModal],['trash','Abandonar el partido',()=>confirmBox('¿Abandonar el partido?','No se guarda nada de lo anotado.','Sí, abandonar',()=>{call('dropLive',{id:m.id,owner:DEV}).then(take,()=>{});live=null;saveLive();render()},true),'danger']])},ic('dots'))),
+  return [h('div',{class:'top',style:'margin-bottom:8px'},topInfo(m),
+      h('button',{class:'icon','aria-label':'Más opciones',onclick:()=>menu('Opciones del partido',[['minus','Restar 1 a '+teamName(m.teams[0]),()=>addPts(0,-1)],['minus','Restar 1 a '+teamName(m.teams[1]),()=>addPts(1,-1)],m.size===6&&['swords','Cargar un pica pica',picaModal],['sound',mudo()?'Activar los sonidos':'Silenciar los sonidos',toggleSonido],['trash','Abandonar el partido',()=>confirmBox('¿Abandonar el partido?','No se guarda nada de lo anotado.','Sí, abandonar',()=>{call('dropLive',{id:m.id,owner:DEV}).then(take,()=>{});live=null;saveLive();render()},true),'danger']])},ic('dots'))),
     board(m,true),
     h('div',{class:'row',style:'margin-top:10px;flex-wrap:nowrap'},
       turn==='pica'&&h('button',{class:'g pri',onclick:picaModal},'Cargar pica pica'),
       turn==='normal'&&h('button',{class:'g',onclick:()=>{m.events.push({add:[0,0],hand:true});buzz(10);saveLive();render();picaModal()}},'Terminó la mano: pica pica'),
-      h('button',{class:turn?'icon':'g','aria-label':'Deshacer',disabled:!m.events.length,style:'font-weight:400;flex-shrink:0',onclick:()=>{m.events.pop();buzz(10);saveLive();render()}},turn?ic('undo'):h('span',{class:'row',style:'justify-content:center'},ic('undo'),m.size===6?'Deshacer':lastText(m))))]}
+      h('button',{class:turn?'icon':'g','aria-label':'Deshacer',disabled:!m.events.length,style:'font-weight:400;flex-shrink:0',onclick:()=>{stopPica();ult=null;m.events.pop();buzz(10);saveLive();render()}},turn?ic('undo'):h('span',{class:'row',style:'justify-content:center'},ic('undo'),m.size===6?'Deshacer':lastText(m))))]}
 
-function picaModal(){const m=live,pts=m.teams[0].map(()=>[0,0]),rival=[...(m.rival||m.teams[1])];let edit=false;
+function picaModal(){stopPica();sfx('pica');const m=live,pts=m.teams[0].map(()=>[0,0]),rival=[...(m.rival||m.teams[1])];let edit=false;
   const draw=()=>{const y=$('box').scrollTop,tot=[0,1].map(t=>pts.reduce((a,p)=>a+p[t],0)),diff=Math.abs(tot[0]-tot[1]),w=tot[0]>tot[1]?0:1,add=m.pica==='suma'?tot:diff?(w?[0,diff]:[diff,0]):[0,0];
     const half=(i,t)=>{const id=t?rival[i]:m.teams[0][i];return h('div',null,h('div',{class:'who'},avatar(id,true),nameOf(id)),h('div',{class:'step'},h('button',{'aria-label':'Restar a '+nameOf(id),disabled:!pts[i][t],onclick:()=>{pts[i][t]--;draw()}},'−'),h('b',null,pts[i][t]),h('button',{'aria-label':'Sumar a '+nameOf(id),onclick:()=>{pts[i][t]++;buzz(8);draw()}},'+')))};
     sheet('Pica pica',edit?[m.teams[0].map((a,i)=>h('div',{class:'row',style:'margin-top:8px'},h('b',{class:'g'},nameOf(a)),h('span',{class:'soft'},'contra'),rivalSel(rival,i,draw,nameOf(a)))),h('button',{class:'pri wide',onclick:()=>{edit=false;draw()}},'Listo')]:
-      [pts.map((_,i)=>h('div',{class:'card duel'},half(i,0),half(i,1))),
+      [h('div',{class:'marca','aria-live':'polite'},[0,1].map(t=>h('div',null,h('small',null,teamName(m.teams[t])),h('b',null,Math.min(m.target,score(m)[t]+(m.pica==='suma'?add[t]:0))),h('i',null,m.pica!=='suma'?'se anota al final':add[t]?'+'+add[t]+' en este pica pica':'como venían')))),
+      pts.map((_,i)=>h('div',{class:'card duel'},half(i,0),half(i,1))),
       h('button',{class:'ghost wide',style:'margin:0',onclick:()=>{edit=true;draw()}},'Cambiar quién juega contra quién'),
       h('p',{class:'c',style:'margin:6px 0 2px'},'Duelos '+tot[0]+' a '+tot[1]+'. ',h('b',null,add[0]+add[1]?'Se anota: '+add[0]+' y '+add[1]:'No suma nadie')),
       h('button',{class:'pri wide',disabled:!(tot[0]+tot[1]),onclick:()=>{const duels=pts.map((p,i)=>({a:m.teams[0][i],b:rival[i],pa:p[0],pb:p[1]})),s=score(m),both=s[0]+add[0]>=m.target&&s[1]+add[1]>=m.target;
-        const save=a=>{m.rival=[...rival];m.events.push({add:a,duels});fresh=[0,1].filter(t=>a[t]);saveLive();close();render();fresh=null;checkShots(s)};
+        const save=a=>{m.rival=[...rival];m.events.push({add:a,duels});showUlt(a);ult.pica=true;fresh=[0,1].filter(t=>a[t]);saveLive();close();render();fresh=null;checkShots(s)};
         if(!both)return save(add);
         sheet('¿Quién llegó primero?',h('p',{class:'soft'},'Los dos equipos llegan a '+m.target+'.'),[0,1].map(t=>h('button',{class:'wide',onclick:()=>{const a=[...add];a[1-t]=m.target-1-s[1-t];save(a)}},teamName(m.teams[t]))))}},'Anotar')]);$('box').scrollTop=y};draw()}
 
@@ -130,7 +142,7 @@ function approve(id,m,side,first){const ids=reg(m.teams[side]).sort((a,b)=>(b===
   ids.length===1?ask(ids[0]):pickPlayer('¿Quién aprueba?','Alguien que haya jugado en este equipo.',ids,ask)}
 function vWin(){if(!fin||(fin.live&&!fin.saved)){const s=score(live),w=s.findIndex(x=>x>=live.target);fin={id:live.id,rec:record(live,s,w),live:true,saved:false}}
   const id=fin.id,m=fin.saved?(matchOf(id)||fin.rec):fin.rec,W=m.teams[m.winner],L=m.teams[1-m.winner],ok=m.ok||[null,null],waiting=fin.saved&&!data.matches[id],pb=picaBest(m);
-  if(vWin.last!==id&&fin.live){vWin.last=id;setTimeout(confetti,60)}
+  if(vWin.last!==id&&fin.live){vWin.last=id;setTimeout(()=>{confetti();sfx('win')},60)}
   if(fin.live&&!fin.saved&&noCount(m.teams)){const done=()=>{call('dropLive',{id,owner:DEV}).then(take,()=>{});endLive();fin=null};
     return [h('div',{class:'win'},h('div',{class:'cup'},ic('cup')),h('h1',null,(W.length>1?'¡Ganaron ':'¡Ganó ')+teamName(W)+'!'),
         h('div',{class:'res'},h('span',null,m.score[m.winner]),h('small',null,'a'),h('span',{class:'l'},m.score[1-m.winner])),h('p',{class:'soft'},'contra '+teamName(L))),

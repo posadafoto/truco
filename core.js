@@ -9,10 +9,38 @@ const pl=(n,one,many)=>n+' '+(n===1?one:many);
 const sign=n=>(n>0?'+':n<0?'−':'')+Math.abs(n);
 const pct=(a,b)=>b?Math.round(100*a/b)+'%':'–';
 const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
-function toast(t,good){const e=$('toast');e.textContent=t;e.className=good?'good':'';e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3800)}
+/* sonidos hechos en el momento, sin archivos: cada acción tiene el suyo */
+let AC=null,noiseBuf=null;
+const mudo=()=>{try{return localStorage.getItem('truco.mudo')==='1'}catch(e){return false}};
+function toggleSonido(){const m=!mudo();try{localStorage.setItem('truco.mudo',m?'1':'0')}catch(e){}if(!m)sfx('ok')}
+/* [tipo, hz, empieza, dura, volumen, hz final] · 'n' es ruido filtrado en hz */
+const SON={tap:[['triangle',620,0,.05,.25]],nav:[['sine',520,0,.07,.25,780]],pop:[['sine',300,0,.09,.35,720]],
+  add:[['n',2600,0,.07,.5],['triangle',190,0,.09,.5,90],['sine',1320,.05,.18,.22]],minus:[['square',330,0,.12,.12,160]],
+  step:[['square',880,0,.05,.1],['sine',1320,.04,.08,.2]],undo:[['sawtooth',700,0,.22,.12,160]],close:[['sine',600,0,.1,.22,240]],
+  key:[['sine',940,0,.07,.25]],ok:[['sine',660,0,.12,.3],['sine',990,.1,.2,.3]],error:[['square',180,0,.14,.18],['square',140,.16,.24,.18]],
+  dice:[0,1,2,3,4,5].map(i=>['n',1800+i*350,i*.055,.04,.55]),
+  deal:[0,1,2,3,4].map(i=>['n',3200,i*.09,.07,.45]).concat([['triangle',523,.48,.25,.3],['triangle',784,.56,.3,.3]]),
+  pica:[['sawtooth',523,0,.13,.18],['sawtooth',523,.16,.13,.18],['sawtooth',784,.32,.4,.2],['n',5000,.32,.3,.2]],
+  shot:[['sine',2100,0,.35,.3],['sine',3150,0,.25,.18],['sine',2350,.18,.45,.3],['sine',3500,.18,.3,.15],['sine',220,.5,.12,.35,520],['sine',200,.66,.12,.35,480]],
+  win:[[523,0,.14],[659,.14,.14],[784,.28,.14],[1047,.42,.3],[784,.74,.12],[1047,.88,.65]].map(([f,t,d])=>['square',f,t,d,.14]).concat([['triangle',262,.42,1.1,.35],['n',6000,.88,.5,.25]]),
+  level:[392,523,659,784,1047,1319,1568].map((f,i)=>['triangle',f,i*.08,.3,.3])};
+function sfx(name){if(mudo())return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running')AC.resume();
+  if(!noiseBuf){noiseBuf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+  for(const [type,f,at,dur,vol,to] of SON[name]||SON.tap){const t=AC.currentTime+at,g=AC.createGain();let src,out;
+    if(type==='n'){src=AC.createBufferSource();src.buffer=noiseBuf;out=AC.createBiquadFilter();out.type='bandpass';out.frequency.value=f;src.connect(out);out.connect(g)}
+    else{src=AC.createOscillator();src.type=type;src.frequency.setValueAtTime(f,t);if(to)src.frequency.exponentialRampToValueAtTime(to,t+dur);src.connect(g)}
+    g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);g.connect(AC.destination);src.start(t);src.stop(t+dur+.02)}}catch(e){}}
+/* cualquier botón suena: según cuál es */
+function sonidoDe(b){const l=b.getAttribute('aria-label')||'',x=b.textContent;
+  if(b.dataset.s)return b.dataset.s;if(b.matches('.plus,.fos'))return 'add';if(/^Deshacer/.test(l)||/^Deshacer|deshacer el último/.test(x))return 'undo';
+  if(b.closest('#nav'))return 'nav';if(b.closest('.keys'))return 'key';if(/^(Restar|Un shot menos)/.test(l)||/^Restar /.test(x))return 'minus';
+  if(/^(Sumar a|Un shot más)/.test(l))return 'step';if(l==='Cerrar'||x==='No, volver')return 'close';if(/Sortear/.test(x))return 'dice';
+  if(b.matches('.chip'))return 'pop';return 'tap'}
+document.addEventListener('click',e=>{const b=e.target.closest('button,a,summary,input[type=checkbox],select');if(b&&!b.disabled)sfx(sonidoDe(b))},true);
+function toast(t,good){sfx(good?'ok':'error');const e=$('toast');e.textContent=t;e.className=good?'good':'';e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3800)}
 
 /* ---------- íconos propios ---------- */
-const IC={user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.500-6 8-6s8 2 8 6"/>',fos:'<path d="M5 20 16 7"/><ellipse cx="17.5" cy="5.300" rx="3" ry="2.200" transform="rotate(-50 17.500 5.300)" fill="currentColor"/><path d="M4 4v6M4 4h5"/>',
+const IC={sound:'<path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.500-6 8-6s8 2 8 6"/>',fos:'<path d="M5 20 16 7"/><ellipse cx="17.5" cy="5.300" rx="3" ry="2.200" transform="rotate(-50 17.500 5.300)" fill="currentColor"/><path d="M4 4v6M4 4h5"/>',
 cup:'<path d="M7 3h10v6a5 5 0 0 1-10 0zM7 5H3.500c0 3.500 1.500 5 4 5.200M17 5h3.500c0 3.500-1.500 5-4 5.200M12 14v4M8 21h8M9.500 18h5"/>',
 list:'<path d="M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 0 2 2H8a2 2 0 0 1-2-2zM6 17H3v2a2 2 0 0 0 2 2h3M9.500 8h6M9.500 12h6"/>',
 bars:'<path d="M4 21h16M6 21v-7h3v7M10.500 21V8h3v13M15 21v-10h3v10M9 4l3-2 3 2"/>',
@@ -83,7 +111,7 @@ const catLine=id=>{const c=cat(id);return 'Cat. '+(c.n+1)+' · '+c.name};
 function progress(id){const c=cat(id),d=c.n%10+1,k=Math.floor(c.n/10);return h('div',{class:'prog'},h('div',{class:'pb',role:'img','aria-label':d+' de 10 en '+TRAMO[k]},Array.from({length:10},(_,i)=>h('i',{class:i<d?'f':''}))),h('small',null,TRAMO[k]+': '+d+' de 10. '+(c.next?(c.falta===1?'Con una victoria más: ':'Con '+c.falta+' victorias más: ')+c.next:'Llegaste a lo más alto')))}
 /* compara antes y después de que un partido cuente y festeja los ascensos */
 function levels(ids){return Object.fromEntries(reg(ids).map(i=>[i,cat(i).n]))}
-function cheer(before){const up=Object.keys(before).filter(i=>cat(i).n>before[i]);if(!up.length)return;buzz([40,60,40,60,120]);
+function cheer(before){const up=Object.keys(before).filter(i=>cat(i).n>before[i]);if(!up.length)return;buzz([40,60,40,60,120]);setTimeout(()=>sfx('level'),900);
   sheet('¡Subieron de categoría!'.replace('Subieron',up.length>1?'Subieron':'Subió'),up.map(i=>h('div',{class:'hero'},avatar(i,true),h('div',{class:'g'},h('small',null,nameOf(i)+' ahora es'),h('div',{class:'n'},cat(i).name),h('small',null,'Categoría '+(cat(i).n+1)+' de '+CAT.length)),h('div',{class:'deco'},svg(IC.crown)))),h('button',{class:'pri wide',onclick:close},'¡Grande!'));confetti()}
 function catSheet(){const by={};Object.keys(data.players).forEach(i=>(by[cat(i).n]=by[cat(i).n]||[]).push(i));
   sheet('Las '+CAT.length+' categorías',h('p',{class:'soft'},'Hasta la 100, cada partido ganado te sube una. Las 10 de Dios piden 5 victorias cada una. Perder no te baja.'),TRAMO.map((t,k)=>[h('h2',null,t),h('div',{class:'card',style:'padding:4px 14px'},CAT.slice(k*10,k*10+10).map((c,i)=>{const n=k*10+i,who=by[n]||[];return h('div',{class:'item'+(who.includes(me)?' me':''),id:who.includes(me)?'mi-cat':null},h('span',{class:'pos'},n+1),h('b',{class:'g',style:'white-space:normal'},c),who.length>0&&stack(who.slice(0,4)))}))]));
@@ -104,7 +132,7 @@ function pinPad(title,sub,done,extra){let pin='';const dots=h('div',{class:'dots
   sheet(title,sub&&h('p',{class:'soft c'},sub),dots,h('div',{class:'keys'},['1','2','3','4','5','6','7','8','9','','0','⌫'].map(k=>k?h('button',{'aria-label':k==='⌫'?'Borrar':k,onclick:()=>onKey&&onKey(k)},k):h('span'))),extra);onKey=press;draw()}
 const hint=id=>PRUEBA&&PIN_PRUEBA[nameOf(id)]?'En la prueba es '+PIN_PRUEBA[nameOf(id)]:null;
 /* pide el PIN y ejecuta la acción; si está mal, deja reintentar ahí mismo */
-function withPin(id,action){pinPad('PIN de '+nameOf(id),hint(id),async pin=>{if(await action(pin))close();else{$('box').classList.remove('shake');void $('box').offsetWidth;$('box').classList.add('shake')}},
+function withPin(id,action){pinPad('PIN de '+nameOf(id),hint(id),async pin=>{if(await action(pin))close();else{$('box').classList.remove('shake');void $('box').offsetWidth;$('box').classList.add('shake');sfx('error')}},
   h('button',{class:'ghost wide',onclick:()=>forgot(id)},'Olvidé mi PIN'))}
 function newPin(title,ok){pinPad(title,'4 números que no sepa nadie más.',a=>pinPad('Repetilo','Para estar seguros.',b=>{if(a!==b){toast('No coinciden. Empezá de nuevo.');return newPin(title,ok)}ok(a)}))}
 function pickPlayer(title,sub,ids,ok){sheet(title,sub&&h('p',{class:'soft'},sub),h('div',{class:'row wrap',style:'margin-top:12px'},ids.map(id=>h('button',{class:'chip',onclick:()=>ok(id)},avatar(id,true),nameOf(id)))))}
