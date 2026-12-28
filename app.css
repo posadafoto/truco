@@ -54,6 +54,7 @@ input[type=date]{color-scheme:dark;-webkit-appearance:none;appearance:none}
 .dot{width:10px;height:10px;border-radius:50%;background:#ff6b57;display:inline-block;margin-right:6px;animation:lat 1.6s infinite}@keyframes lat{50%{opacity:.35}}
 
 .ultima{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--panel);border:1px solid var(--gold);border-radius:14px;padding:0 18px;min-height:44px}.ultima b{font-size:28px;color:var(--goldtxt)}.ultima small{color:var(--soft)}
+.top .bol{display:flex;align-items:center;gap:5px;flex-shrink:0;padding:0 12px;min-height:48px;font-size:16px}.top .bol svg{width:20px;height:20px}
 /* pica pica: un duelo por fila */
 .marca{position:sticky;top:-18px;z-index:2;display:grid;grid-template-columns:1fr 1fr;text-align:center;background:#1c5640;border-bottom:1px solid var(--line);margin:0 -16px 10px;padding:6px 16px}.marca>div{min-width:0}.marca small{display:block;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.marca b{display:block;font-size:40px;line-height:1.1;color:var(--goldtxt)}.marca i{font-style:normal;font-size:13px;color:var(--soft)}
 .duel{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;position:relative}.duel>div{text-align:center;min-width:0}.duel .who{display:flex;gap:7px;align-items:center;justify-content:center;font-weight:700;margin-bottom:6px;overflow:hidden}.duel .av{--s:28px}

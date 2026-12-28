@@ -102,10 +102,13 @@ function board(m,play){const s=score(m);return h('div',{class:'board'+(m.size===
   return h('div',{class:'col'},stack(m.teams[t]),h('div',{class:'nm'},teamName(m.teams[t])),h('div',{class:'pts'+(nw?' pop':''),'aria-live':'polite'},s[t]),h('div',{class:'stage'+(b?' b':'')},m.target===30?(b?v+(v===1?' buena':' buenas'):v+(v===1?' mala':' malas')):'de 15'),
     play?h('button',{class:'fos','aria-label':'Sumar 1 a '+teamName(m.teams[t]),onclick:()=>addPts(t,1)},matches(v,nw)):h('div',{class:'fos'},matches(v)),
     play&&h('button',{class:'plus','aria-label':'Más 1 para '+teamName(m.teams[t]),onclick:()=>addPts(t,1)},'+1'))}))}
-function lastText(m){const e=m.events[m.events.length-1];if(!e)return 'Deshacer';if(e.hand)return 'Deshacer fin de mano';if(e.duels)return 'Deshacer el pica pica';const t=e.add[0]?0:1;return 'Deshacer '+sign(e.add[t])+' de '+teamName(m.teams[t])}
+/* shot por boludita: en cualquier mano, a quien se la haya mandado */
+function boludita(){const m=live;pickPlayer('¿Quién se la mandó?','Penalizamos la ignorancia: 1 shot.',m.teams.flat(),id=>{close();m.events.push({add:[0,0],bol:true,drinks:{[id]:1}});saveLive();render();showShots(1,[id],'¡Penalizamos la ignorancia!')})}
+function lastText(m){const e=m.events[m.events.length-1];if(!e)return 'Deshacer';if(e.bol)return 'Deshacer el shot';if(e.hand)return 'Deshacer fin de mano';if(e.duels)return 'Deshacer el pica pica';const t=e.add[0]?0:1;return 'Deshacer '+sign(e.add[t])+' de '+teamName(m.teams[t])}
 function vGame(){const m=live,s=score(m),mx=Math.max(...s);if(mx>=m.target)return vWin();
   const turn=hand(m);
   return [h('div',{class:'top',style:'margin-bottom:8px'},topInfo(m),
+      h('button',{class:'bol','data-s':'pop','aria-label':'Shot por boludita',onclick:boludita},ic('glass'),'Boludita'),
       h('button',{class:'icon','aria-label':'Más opciones',onclick:()=>menu('Opciones del partido',[['minus','Restar 1 a '+teamName(m.teams[0]),()=>addPts(0,-1)],['minus','Restar 1 a '+teamName(m.teams[1]),()=>addPts(1,-1)],m.size===6&&['swords','Cargar un pica pica',picaModal],['sound',mudo()?'Activar los sonidos':'Silenciar los sonidos',toggleSonido],['trash','Abandonar el partido',()=>confirmBox('¿Abandonar el partido?','No se guarda nada de lo anotado.','Sí, abandonar',()=>{call('dropLive',{id:m.id,owner:DEV}).then(take,()=>{});live=null;saveLive();render()},true),'danger']])},ic('dots'))),
     board(m,true),
     h('div',{class:'row',style:'margin-top:10px;flex-wrap:nowrap'},
