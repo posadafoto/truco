@@ -74,7 +74,9 @@ const info=m=>h('div',{class:'g soft'},m.tor&&h('div',{class:'goldtxt'},m.tor.na
 const topInfo=m=>ult&&ult.id===m.id&&Date.now()<ult.until?h('div',{class:'g ultima','aria-live':'polite'},h('b',null,sign(ult.add[0])),h('small',null,'última mano'),h('b',null,sign(ult.add[1]))):info(m);
 function showUlt(add){ult={id:live.id,add,until:Date.now()+10000};clearTimeout(ultT);ultT=setTimeout(()=>{if(live)document.querySelector('.ultima')?.replaceWith(info(live))},10000)}
 /* más de 5 puntos en una mano o en un pica pica: burla para los que los regalaron */
-const BURLAS=['¡Qué burros!','¡Les pintaron la cara!','¡Vayan a aprender a jugar!','¡Se durmieron todos!','¡Qué papelón!','¿Están jugando con las cartas al revés?','¡Devuelvan el mazo!','¡Qué paliza, mamita!','¡Anótense en clases de truco!','¡Ni el perro juega tan mal!','¡Con razón no los invita nadie!'];
+const BURLAS=['¡Qué burros!','¡Les pintaron la cara!','¡Vayan a aprender a jugar!','¡Se durmieron todos!','¡Qué papelón!','¿Están jugando con las cartas al revés?','¡Devuelvan el mazo!','¡Qué paliza, mamita!','¡Anótense en clases de truco!','¡Ni el perro juega tan mal!','¡Con razón no los invita nadie!',
+  '¡Ni con las cartas marcadas!','¡Qué pecho frío!','¡Vayan a jugar a la escoba!','¡Eso no fue truco, fue una donación!','¡Llamen a un adulto!','¡Los van a echar del club!','¡Abran un ojo, muchachos!','¡Se les quemaron los papeles!',
+  '¡Qué manera de regalar fósforos!','¡Hasta mi abuela canta mejor!','¡Cambien de pareja urgente!','¡Esto ya es abandono de persona!','¡Pidan la revancha… o no!','¡De terror lo suyo!','¡Menos mal que no jugaban por plata!','¡Guarden esto en secreto!','¡Los pasaron por arriba!','¡Se fueron a cebar mate!','¡Qué falta de respeto al truco!'];
 let burlaT=0,lastBurla=-1;
 function burla(who){let i;do i=Math.floor(Math.random()*BURLAS.length);while(i===lastBurla);lastBurla=i;
   $('burla')?.remove();clearTimeout(burlaT);const el=h('div',{id:'burla',role:'status'},h('span',null,'🫏'),h('b',null,BURLAS[i]),h('small',null,who));document.body.append(el);

@@ -49,7 +49,7 @@ const box=rows=>h('div',{class:'card',style:'padding:4px 14px'},rows);
 
 function vStats(){const st=stats(filt),{P}=st,ps=Object.entries(P);
   const T={rank:tRank,pica:tPica,elo:tElo,shots:tShots};
-  return [h('h1',null,'Ranking'),h('div',{class:'seg',role:'tablist','aria-label':'Secciones'},[['rank','General'],['pica','Pica pica'],['elo','Elo'],['shots','Shots']].map(([v,t])=>h('button',{role:'tab','aria-pressed':tab===v?'true':'false','aria-selected':tab===v?'true':'false',onclick:()=>{tab=v;render()}},t))),
+  return [h('h1',null,'Ranking'),h('button',{class:'wide',style:'margin:0 0 10px',onclick:()=>{playersBack='stats';go('players')}},h('span',{class:'row',style:'justify-content:center'},ic('user'),'Ver las stats de cada jugador')),h('div',{class:'seg',role:'tablist','aria-label':'Secciones'},[['rank','General'],['pica','Pica pica'],['elo','Elo'],['shots','Shots']].map(([v,t])=>h('button',{role:'tab','aria-pressed':tab===v?'true':'false','aria-selected':tab===v?'true':'false',onclick:()=>{tab=v;render()}},t))),
     h('div',{style:'height:14px'}),!counted(0).length?emptyBox('bars','Todavía no hay ranking','Se arma solo con los partidos aprobados por los dos equipos.','Jugar un partido',()=>go('play')):T[tab](st,ps)]}
 const sizeSeg=()=>seg([[0,'Todos'],[2,'De 2'],[4,'De 4'],[6,'De 6']],filt,v=>filt=v,'Tipo de partido');
 function tRank(st,ps){const {pairs,P,big}=st,k=ps.filter(([,r])=>r.pj>=MIN&&r.g).sort(byPct)[0];
@@ -89,17 +89,18 @@ function ficha(id,st){const {P,D,vs,F}=st,r=P[id],x=F[id],d=D[id],kv=(a,b)=>b&&h
       box([kv('Mejor compañero',rel(x.mate,true)),kv('Con el que más pierde',rel(x.mate,false)),kv('Su víctima',rel(x.riv,true)),kv('Su verdugo',(e=>e&&nameOf(e[0])+' (le ganó '+(e[1].j-e[1].g)+' de '+e[1].j+')')(best(x.riv,v=>v.j<2?0:(v.j-v.g)/v.j,v=>v.j))),kv('Torneos ganados',ti),d&&kv('Duelos de pica pica',d.g+' de '+d.j+' ('+pct(d.g,d.j)+')'),d&&kv('En pica pica le gana a',du(true)),d&&kv('En pica pica sufre a',du(false))].filter(Boolean))]:h('p',{class:'soft c',style:'margin:14px 0'},'Todavía no jugó partidos aprobados.')]}
 
 /* ---------- jugadores ---------- */
+let playersBack='me';
 function vPlayers(){const ids=playersSorted();
-  return [h('div',{class:'top'},h('button',{class:'icon','aria-label':'Volver',onclick:()=>go('me')},ic('back')),h('h1',{style:'margin:0'},'Jugadores')),!ids.length?emptyBox('team','Todavía no hay nadie','Registrate vos y pasales el link a tus amigos.','Registrarme',newPlayer):[!me&&whoCard(),box(ids.map(id=>h('button',{class:'item'+(id===me?' me':''),onclick:()=>playerSheet(id)},avatar(id),h('span',{class:'g'},h('b',null,nameOf(id)+(id===me?' (vos)':'')),h('small',null,catLine(id)))))),
+  return [h('div',{class:'top'},h('button',{class:'icon','aria-label':'Volver',onclick:()=>go(playersBack)},ic('back')),h('h1',{style:'margin:0'},'Jugadores')),!ids.length?emptyBox('team','Todavía no hay nadie','Registrate vos y pasales el link a tus amigos.','Registrarme',newPlayer):[!me&&whoCard(),box(ids.map(id=>h('button',{class:'item'+(id===me?' me':''),onclick:()=>playerSheet(id)},avatar(id),h('span',{class:'g'},h('b',null,nameOf(id)+(id===me?' (vos)':'')),h('small',null,catLine(id)))))),
     h('button',{class:'pri wide',onclick:newPlayer},'Registrar jugador'),h('button',{class:'wide',onclick:catSheet},'Ver todas las categorías'),h('button',{class:'ghost wide',onclick:()=>share('¡Sumate al truco!',null,location.origin+location.pathname+location.search)},'Invitar a un amigo')]]}
 function changePin(id){withPin(id,async old=>{if(!await send('checkPin',{id,pin:old}))return false;setTimeout(()=>newPin('PIN nuevo',async pin=>{if(await send('changePin',{id,old,pin})){close();toast('PIN cambiado',true)}}),0);return true})}
 function accountButtons(id){const p=data.players[id],b=(icon,t,f)=>h('button',{onclick:f},ic(icon),t);
   return [b('user','Cambiar el nickname',()=>editNick(id)),b('key','Cambiar el PIN',()=>changePin(id)),b('pen',p.ph?'Cambiar la foto':'Poner foto de perfil',()=>avatarSheet(id)),b('pen',p.full?'Cambiar el nombre':'Agregar el nombre',()=>editName(id)),
     !p.doc&&b('key','Agregar el documento, por si olvidás el PIN',()=>addDoc(id)),b('undo','Olvidé mi PIN',()=>forgot(id))]}
-function playerSheet(id){sheet('',ficha(id,stats(0)),h('div',{class:'menu'},id!==me&&h('button',{onclick:()=>{close();iAm(id)}},ic('check'),'Este soy yo'),accountButtons(id)))}
+function playerSheet(id){sheet('',ficha(id,stats(0)),h('div',{class:'menu'},!me&&h('button',{onclick:()=>{close();iAm(id)}},ic('check'),'Este soy yo'),(!me||id===me)&&accountButtons(id)))}
 
 /* ---------- mi perfil ---------- */
-function vProfile(){const group=[h('button',{class:'wide',onclick:()=>go('players')},'Jugadores del grupo'),h('button',{class:'wide','data-s':'none',onclick:()=>{toggleSonido();render()}},mudo()?'Activar los sonidos':'Silenciar los sonidos')];
+function vProfile(){const group=[h('button',{class:'wide',onclick:()=>{playersBack='me';go('players')}},'Stats de los demás jugadores'),h('button',{class:'wide','data-s':'none',onclick:()=>{toggleSonido();render()}},mudo()?'Activar los sonidos':'Silenciar los sonidos')];
   if(!me||!data.players[me]){const ids=playersSorted();return [h('h1',null,'Mi perfil'),emptyBox('user','¿Quién sos?',ids.length?'Elegí tu nickname para ver tus stats en este celu.':'Registrate para empezar a sumar.','Soy nuevo',newPlayer),
     h('div',{class:'row wrap',style:'margin-top:12px'},ids.map(id=>h('button',{class:'chip',onclick:()=>iAm(id)},avatar(id,true),nameOf(id)))),ids.length>0&&group]}
   const [head,...rest]=ficha(me,stats(0));
