@@ -65,7 +65,7 @@ let photos=store.get('fotos',{}),loadingPhotos=false;
 let live=store.get('live',null),queue=store.get('cola',[]),me=store.get('yo',null),view='play',offline=false,loaded=Object.keys(data.players).length>0,busy=false,seq=0;
 if(live)delete live.now;
 const DEV=store.get('celu',null)||(()=>{const d=uid();store.set('celu',d);return d})();
-function saveLive(){store.set('live',live);pushLive()}
+function saveLive(){if(live&&live.deal!=null)live.dealt=dealer(live);store.set('live',live);pushLive()}
 async function call(fn,args){let r;
   try{const c=new AbortController(),t=setTimeout(()=>c.abort(),25000);r=await fetch(window.API_URL,{method:'POST',signal:c.signal,body:JSON.stringify({fn,args:args||{},modo:MODO})}).then(x=>x.json());clearTimeout(t)}
   catch(e){const x=Error('Sin señal. Probá de nuevo en un rato.');x.offline=true;offline=true;throw x}
@@ -174,7 +174,11 @@ function editNick(id){const nick=field('Tu nickname',16,()=>ok(),{value:nameOf(i
   const ok=()=>{const name=nick.value.trim();if(!norm(name))return toast('Falta tu nickname');const other=Object.entries(data.players).find(([k,p])=>k!==id&&norm(p.name)===norm(name));if(other)return toast(other[1].name+' ya está usado');nick.blur();
     withPin(id,async pin=>{const r=await send('setNick',{id,pin,name});if(r){close();setTimeout(()=>{render();toast('Ahora sos '+name,true)},0)}return r})};
   sheet('Cambiar el nickname',h('p',{class:'soft'},'Tus partidos y stats quedan iguales.'),h('div',{class:'row',style:'margin-top:12px'},nick),h('button',{class:'pri wide',onclick:ok},'Guardar'));setTimeout(()=>nick.focus(),50)}
-function iAm(id,quiet){me=id;store.set('yo',id);if(!quiet){toast('Listo, este celu es de '+nameOf(id),true);render()}}
+/* decir "soy este" pide su PIN; así nadie entra con el usuario de otro */
+function enter(id,then){withPin(id,async pin=>{if(!await send('checkPin',{id,pin}))return false;setTimeout(()=>{iAm(id,!!then);then&&then(id)},0);return true})}
+/* los celus que habían elegido nombre sin PIN lo vuelven a elegir una sola vez */
+if(me&&store.get('yopin',null)!==me){me=null;store.set('yo',null)}
+function iAm(id,quiet){me=id;store.set('yo',id);store.set('yopin',id);if(!quiet){toast('Listo, este celu es de '+nameOf(id),true);render()}}
 
 /* ---------- pantalla siempre encendida mientras se anota ---------- */
 let lock=null;

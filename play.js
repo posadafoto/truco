@@ -67,13 +67,26 @@ function vHome(){document.body.classList.add('bar');const n=Object.keys(data.pla
     h('div',{class:'sticky'},h('div',{class:'row'},ok&&h('button',{onclick:()=>{const all=setup.teams.flat(),k=setup.size/2;let a,i=0;do a=shuffle(all);while(++i<50&&reg(all).length>1&&noCount([a.slice(0,k),a.slice(k)]));setup.teams=[a.slice(0,k),a.slice(k)];buzz([10,40,10]);render()}},h('span',{class:'row'},ic('dice'),'Sortear')),
       h('button',{class:'pri',disabled:!ok,onclick:()=>start({size:setup.size,target:setup.target,pica:setup.pica,from:setup.from,to:setup.to,teams:setup.teams.map(t=>[...t])})},ok?'Repartir':falta===1?'Falta 1 jugador':'Faltan '+falta+' jugadores')))]]}
 function whoCard(){return h('div',{class:'card'},h('div',{class:'row'},h('h2',{class:'g',style:'margin:0'},'¿Quién sos?'),h('button',{class:'icon ghost','aria-label':'Ahora no',onclick:()=>{whoCard.off=true;render()}},ic('x'))),h('p',{class:'soft',style:'margin-bottom:10px'},'Así aparecés primero y ves tus partidos por aprobar.'),
-  h('div',{class:'row wrap'},playersSorted(true).slice(0,24).map(id=>h('button',{class:'chip',onclick:()=>iAm(id)},avatar(id,true),nameOf(id))),h('button',{class:'chip ghost',onclick:newPlayer},'Soy nuevo')))}
+  h('div',{class:'row wrap'},playersSorted(true).slice(0,24).map(id=>h('button',{class:'chip',onclick:()=>enter(id)},avatar(id,true),nameOf(id))),h('button',{class:'chip ghost',onclick:newPlayer},'Soy nuevo')))}
 
 /* ---------- partido ---------- */
 const score=m=>m.events.reduce((s,e)=>[s[0]+e.add[0],s[1]+e.add[1]],[0,0]).map(x=>Math.max(0,Math.min(m.target,x)));
 let fresh=null,picaT=0;
 /* qué mano toca entre el valor de inicio y el de cierre: 'pica', 'normal' o nada. Sale de las anotaciones,
    así Deshacer también vuelve atrás el turno */
+/* quién reparte: cambia cada vez que termina una mano. Una mano termina a los 10 s del último punto, o al cargar el pica pica.
+   Se calcula a partir de las anotaciones, así Deshacer también devuelve el turno */
+const HAND_MS=10000;
+function dealer(m,now=Date.now()){let n=0,open=false,last=0;
+  for(const e of m.events){if(e.duels){n+=open?2:1;open=false}else if(e.hand){if(open)n++;open=false}
+    else if(!e.bol&&e.at&&(e.add[0]>0||e.add[1]>0)){if(open&&e.at-last>=HAND_MS)n++;open=true;last=e.at}}
+  if(open&&now-last>=HAND_MS)n++;
+  return (m.deal+n)%2}
+let handT=0;
+const paintDeal=t=>document.querySelectorAll('.reparte').forEach((e,i)=>e.style.visibility=i===t?'':'hidden');
+function armHand(){clearTimeout(handT);if(!live||live.deal==null)return;
+  const e=[...live.events].reverse().find(e=>e.at);if(!e)return;const left=e.at+HAND_MS-Date.now();
+  if(left>0)handT=setTimeout(()=>{if(!live)return;saveLive();if(view==='play')paintDeal(live.dealt)},left+50)}
 function hand(m){const mx=Math.max(...score(m));if(m.size!==6||mx<(m.from??5)||mx>=(m.to??25))return null;
   const e=[...m.events].reverse().find(e=>e.duels||e.hand);return e&&e.duels?'normal':'pica'}
 /* se abre solo, un ratito después del último punto, para poder terminar de anotar la mano */
@@ -102,7 +115,7 @@ function mano(delta){const d=live.events.map(e=>!!e.duels).lastIndexOf(true);
   showUlt(add);const t=[0,1].find(t=>add[t]>5&&add[t]-delta[t]<=5);if(t!==undefined)burla(teamName(live.teams[1-t]))}
 function addPts(t,n){const s=score(live);if(n>0&&(s[0]>=live.target||s[1]>=live.target))return;
   n=n>0?Math.min(n,live.target-s[t]):Math.max(n,-s[t]);if(!n)return;
-  live.events.push({add:t?[0,n]:[n,0]});mano(t?[0,n]:[n,0]);fresh=n>0?[t]:null;buzz(18);saveLive();render();fresh=null;checkShots(s);
+  live.events.push({add:t?[0,n]:[n,0],at:Date.now()});mano(t?[0,n]:[n,0]);fresh=n>0?[t]:null;buzz(18);saveLive();render();fresh=null;checkShots(s);
   if(n>0&&hand(live))autoPica();else stopPica()}
 /* shots: 1 para el que va segundo cuando el primero entra en buenas (16); al final 2 para el que pierde, 4 si quedó en malas */
 function checkShots(before){const m=live,now=score(m),win=now.findIndex(x=>x>=m.target),max=a=>Math.max(...a);
@@ -123,14 +136,14 @@ function matches(points,isNew){const P=63,sticks=[[24,62,24,12],[20,14,74,14],[7
   const s=svg(o);s.setAttribute('viewBox','12 3 76 '+(3*P+6));return s}
 const buenas=(m,x)=>m.target===30&&x>15;
 function board(m,play){const s=score(m);return h('div',{class:'board'+(m.size===6?' pica':'')},[0,1].map(t=>{const b=buenas(m,s[t]),v=b?s[t]-15:s[t],nw=fresh&&fresh.includes(t);
-  return h('div',{class:b?'col oro':'col'},stack(m.teams[t]),h('div',{class:'nm'},teamName(m.teams[t])),m.deal!=null&&h('div',{class:'reparte',style:m.deal===t?'':'visibility:hidden'},'Reparte primero'),h('div',{class:'pts'+(nw?' pop':''),'aria-live':'polite'},s[t]),h('div',{class:'stage'+(b?' b':'')},m.target===30?(b?v+(v===1?' buena':' buenas'):v+(v===1?' mala':' malas')):'de 15'),
+  return h('div',{class:b?'col oro':'col'},stack(m.teams[t]),h('div',{class:'nm'},teamName(m.teams[t])),m.deal!=null&&h(play?'button':'div',{class:'reparte',style:(play?dealer(m):m.dealt??m.deal)===t?'':'visibility:hidden','aria-label':play?'Reparte '+teamName(m.teams[t])+'. Tocar para pasarlo al otro equipo':null,onclick:play?()=>{m.deal=1-m.deal;buzz(10);saveLive();render()}:null},play?'Reparte ⇄':'Reparte'),h('div',{class:'pts'+(nw?' pop':''),'aria-live':'polite'},s[t]),h('div',{class:'stage'+(b?' b':'')},m.target===30?(b?v+(v===1?' buena':' buenas'):v+(v===1?' mala':' malas')):'de 15'),
     play?h('button',{class:'fos','aria-label':'Sumar 1 a '+teamName(m.teams[t]),onclick:()=>addPts(t,1)},matches(v,nw)):h('div',{class:'fos'},matches(v)),
     play&&h('button',{class:'plus','aria-label':'Más 1 para '+teamName(m.teams[t]),onclick:()=>addPts(t,1)},'+1'))}))}
 /* shot por boludita: en cualquier mano, a quien se la haya mandado */
 function boludita(){const m=live;pickPlayer('¿Quién se la mandó?','Penalizamos la ignorancia: 1 shot.',m.teams.flat(),id=>{close();m.events.push({add:[0,0],bol:true,drinks:{[id]:1}});saveLive();render();showShots(1,[id],'¡Penalizamos la ignorancia!')})}
 function lastText(m){const e=m.events[m.events.length-1];if(!e)return 'Deshacer';if(e.bol)return 'Deshacer el shot';if(e.hand)return 'Deshacer fin de mano';if(e.duels)return 'Deshacer el pica pica';const t=e.add[0]?0:1;return 'Deshacer '+sign(e.add[t])+' de '+teamName(m.teams[t])}
 function vGame(){const m=live,s=score(m),mx=Math.max(...s);if(mx>=m.target)return vWin();
-  const turn=hand(m);
+  const turn=hand(m);armHand();
   return [h('div',{class:'top',style:'margin-bottom:8px'},topInfo(m),
       h('button',{class:'bol','data-s':'pop','aria-label':'Shot por boludita',onclick:boludita},ic('glass'),'Boludita'),
       h('button',{class:'icon','aria-label':'Más opciones',onclick:()=>menu('Opciones del partido',[['minus','Restar 1 a '+teamName(m.teams[0]),()=>addPts(0,-1)],['minus','Restar 1 a '+teamName(m.teams[1]),()=>addPts(1,-1)],m.size===6&&['swords','Cargar un pica pica',picaModal],['sound',mudo()?'Activar los sonidos':'Silenciar los sonidos',toggleSonido],['trash','Abandonar el partido',()=>confirmBox('¿Abandonar el partido?','No se guarda nada de lo anotado.','Sí, abandonar',()=>{call('dropLive',{id:m.id,owner:DEV}).then(take,()=>{});live=null;saveLive();render()},true),'danger']])},ic('dots'))),

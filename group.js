@@ -97,7 +97,7 @@ function groupMenu(){const l=myGroups(),cur=curG(),mine=!!me&&!!groups()[cur]?.m
     h('div',{class:'menu',style:'margin-top:14px'},mine&&h('button',{onclick:()=>invite(cur)},ic('share'),'Invitar a este grupo'),h('button',{onclick:()=>joinGroup()},ic('key'),'Unirme con un código'),h('button',{onclick:createGroup},ic('team'),'Crear un grupo nuevo'),mine&&h('button',{onclick:()=>renameGroup(cur)},ic('pen'),'Cambiar el nombre')))}
 /* para todo lo de grupos hay que saber quién sos en este celu */
 function needMe(then){if(me&&data.players[me])return then(me);
-  pickPlayer('¿Quién sos?','Si todavía no estás registrado, cerrá esto y tocá Soy nuevo.',playersSorted(true),id=>{iAm(id,true);then(id)})}
+  pickPlayer('¿Quién sos?','Si todavía no estás registrado, cerrá esto y tocá Soy nuevo.',playersSorted(true),id=>enter(id,then))}
 function createGroup(){needMe(id=>{const name=field('Nombre del grupo',24,()=>ok(),{autocapitalize:'words'});
   const ok=()=>{const v=name.value.trim();if(!v)return toast('Poné un nombre');name.blur();
     withPin(id,async pin=>{if(!await send('createGroup',{id,pin,name:v}))return false;const gid=send.data.gid;setTimeout(()=>{switchG(gid);invite(gid,pin)},0);return true})};
@@ -129,12 +129,12 @@ function changePin(id){withPin(id,async old=>{if(!await send('checkPin',{id,pin:
 function accountButtons(id){const p=data.players[id],b=(icon,t,f)=>h('button',{onclick:f},ic(icon),t);
   return [b('user','Cambiar el nickname',()=>editNick(id)),b('key','Cambiar el PIN',()=>changePin(id)),b('pen',p.ph?'Cambiar la foto':'Poner foto de perfil',()=>avatarSheet(id)),b('pen',p.full?'Cambiar el nombre':'Agregar el nombre',()=>editName(id)),
     !p.doc&&b('key','Agregar el documento, por si olvidás el PIN',()=>addDoc(id)),b('undo','Olvidé mi PIN',()=>forgot(id))]}
-function playerSheet(id){sheet('',ficha(id,stats(0)),h('div',{class:'menu'},!me&&h('button',{onclick:()=>{close();iAm(id)}},ic('check'),'Este soy yo'),(!me||id===me)&&accountButtons(id)))}
+function playerSheet(id){sheet('',ficha(id,stats(0)),h('div',{class:'menu'},!me&&h('button',{onclick:()=>{close();enter(id)}},ic('check'),'Este soy yo'),(!me||id===me)&&accountButtons(id)))}
 
 /* ---------- mi perfil ---------- */
 function vProfile(){const group=[h('button',{class:'wide',onclick:()=>{playersBack='me';go('players')}},'Stats de los demás jugadores'),h('button',{class:'wide','data-s':'none',onclick:()=>{toggleSonido();render()}},mudo()?'Activar los sonidos':'Silenciar los sonidos')];
   if(!me||!data.players[me]){const ids=playersSorted(true);return [h('h1',null,'Mi perfil'),emptyBox('user','¿Quién sos?',ids.length?'Elegí tu nickname para ver tus stats en este celu.':'Registrate para empezar a sumar.','Soy nuevo',newPlayer),
-    h('div',{class:'row wrap',style:'margin-top:12px'},ids.map(id=>h('button',{class:'chip',onclick:()=>iAm(id)},avatar(id,true),nameOf(id)))),ids.length>0&&group]}
+    h('div',{class:'row wrap',style:'margin-top:12px'},ids.map(id=>h('button',{class:'chip',onclick:()=>enter(id)},avatar(id,true),nameOf(id)))),ids.length>0&&group]}
   const [head,...rest]=ficha(me,stats(0));
   return [h('h1',null,'Mi perfil'),groupBar(),head,h('div',{class:'menu'},accountButtons(me).slice(0,3)),h('h2',null,'Mis stats'),rest,h('h2',null,'Mis datos'),h('div',{class:'menu'},accountButtons(me).slice(3)),group,
     h('button',{class:'ghost wide',onclick:()=>{me=null;store.set('yo',null);render();scrollTo(0,0)}},'No soy '+nameOf(me))]}
