@@ -73,9 +73,17 @@ let ult=null,ultT=0;
 const info=m=>h('div',{class:'g soft'},m.tor&&h('div',{class:'goldtxt'},m.tor.name),'A '+m.target+(m.size===6?' · pica pica a '+m.pica:''),m.code&&[' · ',h('b',{class:'goldtxt',style:'white-space:nowrap'},'código '+m.code)]);
 const topInfo=m=>ult&&ult.id===m.id&&Date.now()<ult.until?h('div',{class:'g ultima','aria-live':'polite'},h('b',null,sign(ult.add[0])),h('small',null,'última mano'),h('b',null,sign(ult.add[1]))):info(m);
 function showUlt(add){ult={id:live.id,add,until:Date.now()+10000};clearTimeout(ultT);ultT=setTimeout(()=>{if(live)document.querySelector('.ultima')?.replaceWith(info(live))},10000)}
+/* más de 5 puntos en una mano o en un pica pica: burla para los que los regalaron */
+const BURLAS=['¡Qué burros!','¡Les pintaron la cara!','¡Vayan a aprender a jugar!','¡Se durmieron todos!','¡Qué papelón!','¿Están jugando con las cartas al revés?','¡Devuelvan el mazo!','¡Qué paliza, mamita!','¡Anótense en clases de truco!','¡Ni el perro juega tan mal!','¡Con razón no los invita nadie!'];
+let burlaT=0,lastBurla=-1;
+function burla(who){let i;do i=Math.floor(Math.random()*BURLAS.length);while(i===lastBurla);lastBurla=i;
+  $('burla')?.remove();clearTimeout(burlaT);const el=h('div',{id:'burla',role:'status'},h('span',null,'🫏'),h('b',null,BURLAS[i]),h('small',null,who));document.body.append(el);
+  setTimeout(()=>sfx('burro'),250);buzz([80,60,200]);burlaT=setTimeout(()=>el.remove(),3800)}
 function mano(delta){const d=live.events.map(e=>!!e.duels).lastIndexOf(true);
-  if(d>=0&&hand(live))return showUlt(live.events.slice(d+1).reduce((a,e)=>[a[0]+e.add[0],a[1]+e.add[1]],[0,0]));
-  const prev=ult&&ult.id===live.id&&Date.now()<ult.until&&!ult.pica?ult.add:[0,0];showUlt([prev[0]+delta[0],prev[1]+delta[1]])}
+  let add;
+  if(d>=0&&hand(live))add=live.events.slice(d+1).reduce((a,e)=>[a[0]+e.add[0],a[1]+e.add[1]],[0,0]);
+  else{const prev=ult&&ult.id===live.id&&Date.now()<ult.until&&!ult.pica?ult.add:[0,0];add=[prev[0]+delta[0],prev[1]+delta[1]]}
+  showUlt(add);const t=[0,1].find(t=>add[t]>5&&add[t]-delta[t]<=5);if(t!==undefined)burla(teamName(live.teams[1-t]))}
 function addPts(t,n){const s=score(live);if(n>0&&(s[0]>=live.target||s[1]>=live.target))return;
   n=n>0?Math.min(n,live.target-s[t]):Math.max(n,-s[t]);if(!n)return;
   live.events.push({add:t?[0,n]:[n,0]});mano(t?[0,n]:[n,0]);fresh=n>0?[t]:null;buzz(18);saveLive();render();fresh=null;checkShots(s);
@@ -127,7 +135,8 @@ function picaModal(){stopPica();sfx('pica');const m=live,pts=m.teams[0].map(()=>
       h('button',{class:'ghost wide',style:'margin:0',onclick:()=>{edit=true;draw()}},'Cambiar quién juega contra quién'),
       h('p',{class:'c',style:'margin:6px 0 2px'},'Duelos '+tot[0]+' a '+tot[1]+'. ',h('b',null,add[0]+add[1]?'Se anota: '+add[0]+' y '+add[1]:'No suma nadie')),
       h('button',{class:'pri wide',disabled:!(tot[0]+tot[1]),onclick:()=>{const duels=pts.map((p,i)=>({a:m.teams[0][i],b:rival[i],pa:p[0],pb:p[1]})),s=score(m),both=s[0]+add[0]>=m.target&&s[1]+add[1]>=m.target;
-        const save=a=>{m.rival=[...rival];m.events.push({add:a,duels});showUlt(a);ult.pica=true;fresh=[0,1].filter(t=>a[t]);saveLive();close();render();fresh=null;checkShots(s)};
+        const save=a=>{m.rival=[...rival];m.events.push({add:a,duels});showUlt(a);ult.pica=true;fresh=[0,1].filter(t=>a[t]);saveLive();close();render();fresh=null;checkShots(s);
+          const malos=[0,1].filter(t=>a[t]>5).flatMap(t=>m.teams[1-t]),peor=duels.flatMap(d=>d.pa>5?[d.b]:d.pb>5?[d.a]:[]),burros=[...new Set([...malos,...peor])];if(burros.length)burla(teamName(burros))};
         if(!both)return save(add);
         sheet('¿Quién llegó primero?',h('p',{class:'soft'},'Los dos equipos llegan a '+m.target+'.'),[0,1].map(t=>h('button',{class:'wide',onclick:()=>{const a=[...add];a[1-t]=m.target-1-s[1-t];save(a)}},teamName(m.teams[t]))))}},'Anotar')]);$('box').scrollTop=y};draw()}
 
@@ -199,9 +208,9 @@ function takeOver(){if(live)return toast('Terminá primero tu partido en curso')
   pinPad('Código del anotador','Se ve arriba en el celu que está anotando. Ese celu pasa a mirar.',async code=>{
     if(!await send('takeLive',{id,owner:DEV,code})){$('box').classList.remove('shake');void $('box').offsetWidth;$('box').classList.add('shake');return}
     live={...data.live[id].m,code};delete data.live[id];store.set('live',live);view='play';close();render()})}
-/* mirando en vivo se actualiza cada 2,5 s */
+/* mirando en vivo se actualiza cada 2 s */
 let polling=false;
 setInterval(async()=>{const w=view==='watch';if(document.visibilityState!=='visible'||busy||polling||(offline&&!w)||(live&&!w))return;if(!w&&(view!=='play'||fin||Date.now()-(setInterval.t||0)<24e3))return;setInterval.t=Date.now();polling=true;
-  try{const b=JSON.stringify(data.live);take(await call('getLive'));if(w&&!data.live[watchId])return refresh();if(JSON.stringify(data.live)!==b)idle()}catch(e){}finally{polling=false}},2500);
+  try{const b=JSON.stringify(data.live);take(await call('getLive'));if(w&&!data.live[watchId])return refresh();if(JSON.stringify(data.live)!==b)idle()}catch(e){}finally{polling=false}},2000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){wake();refresh()}});
 addEventListener('online',refresh);

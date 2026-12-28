@@ -23,6 +23,7 @@ const SON={tap:[['triangle',620,0,.05,.25]],nav:[['sine',520,0,.07,.25,780]],pop
   pica:[['sawtooth',523,0,.13,.18],['sawtooth',523,.16,.13,.18],['sawtooth',784,.32,.4,.2],['n',5000,.32,.3,.2]],
   shot:[['sine',2100,0,.35,.3],['sine',3150,0,.25,.18],['sine',2350,.18,.45,.3],['sine',3500,.18,.3,.15],['sine',220,.5,.12,.35,520],['sine',200,.66,.12,.35,480]],
   win:[[523,0,.14],[659,.14,.14],[784,.28,.14],[1047,.42,.3],[784,.74,.12],[1047,.88,.65]].map(([f,t,d])=>['square',f,t,d,.14]).concat([['triangle',262,.42,1.1,.35],['n',6000,.88,.5,.25]]),
+  burro:[['sawtooth',620,0,.28,.2,700],['sawtooth',300,.3,.45,.22,180],['sawtooth',620,.8,.28,.2,700],['sawtooth',300,1.1,.6,.22,150]],
   level:[392,523,659,784,1047,1319,1568].map((f,i)=>['triangle',f,i*.08,.3,.3])};
 function sfx(name){if(mudo())return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running')AC.resume();
   if(!noiseBuf){noiseBuf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
