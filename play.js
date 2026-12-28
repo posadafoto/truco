@@ -30,7 +30,18 @@ function picaOpts(s){const draw=()=>sheet('Pica pica',h('h2',{style:'margin-top:
     s===setup&&isFull(s)&&[h('h2',null,'¿Quién contra quién?'),s.teams[0].map((a,i)=>h('div',{class:'row',style:'margin-top:8px'},h('b',{class:'g'},nameOf(a)),h('span',{class:'soft'},'contra'),rivalSel(s.teams[1],i,draw,nameOf(a))))],
     h('button',{class:'pri wide',onclick:()=>{close();render()}},'Listo'));draw()}
 const picaRow=s=>h('button',{class:'wide row',style:'font-weight:400;text-align:left',onclick:()=>picaOpts(s)},ic('swords'),h('span',{class:'g'},h('b',null,'Pica pica'),' a '+s.pica+', de '+s.from+' a '+s.to),ic('pen'));
-function start(o){fin=null;live={id:uid(),date:Date.now(),events:[],tor:null,...o,g:o.g||curG()||undefined,code:newCode(),teams:o.teams.map(t=>[...t])};store.set('mesa',{size:setup.size,target:setup.target,pica:setup.pica,from:setup.from,to:setup.to});view='play';saveLive();buzz(20);sfx('deal');render();scrollTo(0,0)}
+/* en el 6 se ve y se ajusta el pica pica en la misma pantalla: rango, forma de contar y cruces */
+function picaBox(s){const n=s.size/2,who=(t,i)=>s.teams[t][i]?nameOf(s.teams[t][i]):'Falta elegir';
+  return [h('h2',null,'Pica pica'),
+    h('div',{class:'row rango'},'De',numSel('Pica pica desde',s.from,0,s.to-1,v=>{s.from=v;render()}),'a',numSel('Pica pica hasta',s.to,s.from+1,s.target,v=>{s.to=v;render()}),'puntos'),
+    h('div',{style:'height:8px'}),seg([['suma','A suma'],['diferencia','A diferencia']],s.pica,v=>s.pica=v,'Cómo se cuenta el pica pica')]}
+function crosses(s){if(!s.teams.flat().length)return false;const n=s.size/2,who=(t,i)=>s.teams[t][i]?nameOf(s.teams[t][i]):'Falta elegir';
+  return h('div',{class:'card cruces',style:'margin-top:10px'},h('h3',null,'Pica pica: quién contra quién'),Array.from({length:n},(_,i)=>h('div',{class:'row'},h('b',{class:'g'},who(0,i)),h('span',{class:'soft'},'vs'),
+    isFull(s)?rivalSel(s.teams[1],i,render,who(0,i)):h('b',{class:'g'},who(1,i)))))}
+/* antes de arrancar un partido de 6 se pregunta quién reparte */
+function start(o){if(o.size!==6||o.deal!=null)return begin(o);
+  sheet('¿Qué equipo reparte?',[0,1].map(t=>h('button',{class:'wide reparto',onclick:()=>{close();begin({...o,deal:t})}},h('small',null,t?'Ellos':'Nosotros'),h('b',null,teamName(o.teams[t])))));render()}
+function begin(o){setup.teams=[[],[]];setup.act=0;fin=null;live={id:uid(),date:Date.now(),events:[],tor:null,...o,g:o.g||curG()||undefined,code:newCode(),teams:o.teams.map(t=>[...t])};store.set('mesa',{size:setup.size,target:setup.target,pica:setup.pica,from:setup.from,to:setup.to});view='play';saveLive();buzz(20);sfx('deal');render();scrollTo(0,0)}
 
 function vHome(){document.body.classList.add('bar');const n=Object.keys(data.players).length,alone=!!me&&data.players[me]&&Object.keys(groups()).length>0&&!myGroups().length,falta=setup.size-setup.teams.flat().length,ok=isFull(setup);
   const last=allMatches().filter(([,m])=>!m.tor&&inG(m)&&(!me||m.teams.flat().includes(me))).sort((a,b)=>b[1].date-a[1].date)[0]?.[1];
@@ -47,13 +58,14 @@ function vHome(){document.body.classList.add('bar');const n=Object.keys(data.pla
     alone?h('button',{class:'wide',onclick:createGroup},'Crear un grupo'):n===0?emptyBox('team','Arranquemos por ustedes','Registrate vos y pasales el link a tus amigos.','Registrarme',newPlayer):[
     h('h2',{style:'margin-top:8px'},'¿Cuántos juegan?'),seg([[2,'2'],[4,'4'],[6,'6']],setup.size,v=>{setup.size=v;setup.teams=setup.teams.map(t=>t.slice(0,v/2))},'Cantidad de jugadores'),
     h('h2',null,'¿A cuánto?'),seg([[15,'15'],[30,'30']],setup.target,v=>setTarget(setup,v),'Puntos'),
-    setup.size===6&&picaRow(setup),
+    setup.size===6&&picaBox(setup),
     h('h2',null,'Equipos'),picker(setup),
+    setup.size===6&&crosses(setup),
     n<setup.size&&!ok&&h('p',{class:'soft',style:'margin-top:10px'},'Si falta gente, completá con invitados.'),
     last&&!setup.teams.flat().length&&h('button',{class:'wide',onclick:()=>{Object.assign(setup,{size:last.size,teams:last.teams.map(t=>[...t])});setTarget(setup,last.target);render()}},'Repetir los últimos equipos'),
     h('button',{class:'ghost wide',onclick:openPaper},'Cargar un partido anotado en papel'),
     h('div',{class:'sticky'},h('div',{class:'row'},ok&&h('button',{onclick:()=>{const all=setup.teams.flat(),k=setup.size/2;let a,i=0;do a=shuffle(all);while(++i<50&&reg(all).length>1&&noCount([a.slice(0,k),a.slice(k)]));setup.teams=[a.slice(0,k),a.slice(k)];buzz([10,40,10]);render()}},h('span',{class:'row'},ic('dice'),'Sortear')),
-      h('button',{class:'pri',disabled:!ok,onclick:()=>{const t=setup.teams;setup.teams=[[],[]];setup.act=0;start({size:setup.size,target:setup.target,pica:setup.pica,from:setup.from,to:setup.to,teams:t})}},ok?'Repartir':falta===1?'Falta 1 jugador':'Faltan '+falta+' jugadores')))]]}
+      h('button',{class:'pri',disabled:!ok,onclick:()=>start({size:setup.size,target:setup.target,pica:setup.pica,from:setup.from,to:setup.to,teams:setup.teams.map(t=>[...t])})},ok?'Repartir':falta===1?'Falta 1 jugador':'Faltan '+falta+' jugadores')))]]}
 function whoCard(){return h('div',{class:'card'},h('div',{class:'row'},h('h2',{class:'g',style:'margin:0'},'¿Quién sos?'),h('button',{class:'icon ghost','aria-label':'Ahora no',onclick:()=>{whoCard.off=true;render()}},ic('x'))),h('p',{class:'soft',style:'margin-bottom:10px'},'Así aparecés primero y ves tus partidos por aprobar.'),
   h('div',{class:'row wrap'},playersSorted(true).slice(0,24).map(id=>h('button',{class:'chip',onclick:()=>iAm(id)},avatar(id,true),nameOf(id))),h('button',{class:'chip ghost',onclick:newPlayer},'Soy nuevo')))}
 
@@ -111,7 +123,7 @@ function matches(points,isNew){const P=63,sticks=[[24,62,24,12],[20,14,74,14],[7
   const s=svg(o);s.setAttribute('viewBox','12 3 76 '+(3*P+6));return s}
 const buenas=(m,x)=>m.target===30&&x>15;
 function board(m,play){const s=score(m);return h('div',{class:'board'+(m.size===6?' pica':'')},[0,1].map(t=>{const b=buenas(m,s[t]),v=b?s[t]-15:s[t],nw=fresh&&fresh.includes(t);
-  return h('div',{class:b?'col oro':'col'},stack(m.teams[t]),h('div',{class:'nm'},teamName(m.teams[t])),h('div',{class:'pts'+(nw?' pop':''),'aria-live':'polite'},s[t]),h('div',{class:'stage'+(b?' b':'')},m.target===30?(b?v+(v===1?' buena':' buenas'):v+(v===1?' mala':' malas')):'de 15'),
+  return h('div',{class:b?'col oro':'col'},stack(m.teams[t]),h('div',{class:'nm'},teamName(m.teams[t])),m.deal!=null&&h('div',{class:'reparte',style:m.deal===t?'':'visibility:hidden'},'Reparte primero'),h('div',{class:'pts'+(nw?' pop':''),'aria-live':'polite'},s[t]),h('div',{class:'stage'+(b?' b':'')},m.target===30?(b?v+(v===1?' buena':' buenas'):v+(v===1?' mala':' malas')):'de 15'),
     play?h('button',{class:'fos','aria-label':'Sumar 1 a '+teamName(m.teams[t]),onclick:()=>addPts(t,1)},matches(v,nw)):h('div',{class:'fos'},matches(v)),
     play&&h('button',{class:'plus','aria-label':'Más 1 para '+teamName(m.teams[t]),onclick:()=>addPts(t,1)},'+1'))}))}
 /* shot por boludita: en cualquier mano, a quien se la haya mandado */
