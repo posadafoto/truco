@@ -163,7 +163,7 @@ function iAm(id,quiet){me=id;store.set('yo',id);if(!quiet){toast('Listo, este ce
 
 /* ---------- pantalla siempre encendida mientras se anota ---------- */
 let lock=null;
-async function wake(){const on=view==='play'&&live&&document.visibilityState==='visible';
+async function wake(){const on=(view==='watch'||view==='play'&&live)&&document.visibilityState==='visible';
   try{if(on&&!lock&&navigator.wakeLock){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null)}else if(!on&&lock){const l=lock;lock=null;await l.release()}}catch(e){lock=null}}
 
 /* ---------- navegación ---------- */
