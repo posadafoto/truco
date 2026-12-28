@@ -2,7 +2,7 @@
 /* ---------- estadísticas (solo partidos aprobados) ---------- */
 const MIN=3,MIN_D=5; // partidos y duelos mínimos para pelear por una corona
 let filt=0,tab='rank',sortBy='g';
-function counted(size){return Object.values(data.matches).filter(m=>m.by&&(!size||m.size===size)).sort((a,b)=>a.date-b.date)}
+function counted(size){return Object.values(data.matches).filter(m=>m.by&&inG(m)&&(!size||m.size===size)).sort((a,b)=>a.date-b.date)}
 function stats(size){const P={},pairs={},D={},vs={},F={};let big=null;
   const row=(o,k)=>o[k]||(o[k]={pj:0,g:0,pf:0,pc:0,streak:0,best:0,shots:0}),du=()=>({j:0,g:0,e:0,p:0,f:0,c:0});
   counted(size).forEach(m=>{const df=m.score[m.winner]-m.score[1-m.winner];if(!big||df>big.d)big={d:df,m};
@@ -15,14 +15,14 @@ function stats(size){const P={},pairs={},D={},vs={},F={};let big=null;
 const byPct=(a,b)=>b[1].g/b[1].pj-a[1].g/a[1].pj||b[1].g-a[1].g;
 const byDuel=(a,b)=>b[1].g/b[1].j-a[1].g/a[1].j||(b[1].f-b[1].c)-(a[1].f-a[1].c);
 /* las dos coronas: mejor porcentaje entre los que llegan al mínimo */
-let kc=null,kd=null;
-function kings(){if(kd!==data.matches){kd=data.matches;const {P,D}=stats(0);kc={truco:Object.entries(P).filter(([,r])=>r.pj>=MIN&&r.g).sort(byPct)[0]?.[0],pica:Object.entries(D).filter(([,r])=>r.j>=MIN_D&&r.g).sort(byDuel)[0]?.[0]}}return kc}
+let kc=null,kd=null,kg=null;
+function kings(){const g=isGlobal()?'*':curG();if(kd!==data.matches||kg!==g){kd=data.matches;kg=g;const {P,D}=stats(0);kc={truco:Object.entries(P).filter(([,r])=>r.pj>=MIN&&r.g).sort(byPct)[0]?.[0],pica:Object.entries(D).filter(([,r])=>r.j>=MIN_D&&r.g).sort(byDuel)[0]?.[0],shot:Object.entries(P).filter(([id,r])=>r.shots&&data.players[id]).sort((a,b)=>b[1].shots-a[1].shots||a[1].pj-b[1].pj)[0]?.[0]}}return kc}
 /* Elo: todos arrancan en 1000. Se recalcula de cero con los partidos aprobados, en orden de fecha.
    Personal: cada lado vale el promedio de sus jugadores (un invitado vale 1000).
    De equipo: cada pareja o trío de registrados tiene su propio puntaje, que solo cambia cuando juegan juntos. */
 const ELO0=1000,ELOK=32,MIN_EQ=3;
-let ec=null,ed=null,eloBy='p';
-function elo(){if(ed===data.matches)return ec;ed=data.matches;const P={},T={};
+let ec=null,ed=null,eg=null,eloBy='p';
+function elo(){const g=isGlobal()?'*':curG();if(ed===data.matches&&eg===g)return ec;ed=data.matches;eg=g;const P={},T={};
   const get=(o,k)=>o[k]||(o[k]={r:ELO0,pj:0,g:0}),exp=(a,b)=>1/(1+10**((b-a)/400));
   const move=(x,d,won)=>{x.r+=d;x.pj++;x.g+=won?1:0};
   counted(0).forEach(m=>{const w=m.winner;
@@ -49,7 +49,7 @@ const box=rows=>h('div',{class:'card',style:'padding:4px 14px'},rows);
 
 function vStats(){const st=stats(filt),{P}=st,ps=Object.entries(P);
   const T={rank:tRank,pica:tPica,elo:tElo,shots:tShots};
-  return [h('h1',null,'Ranking'),h('button',{class:'wide',style:'margin:0 0 10px',onclick:()=>{playersBack='stats';go('players')}},h('span',{class:'row',style:'justify-content:center'},ic('user'),'Ver las stats de cada jugador')),h('div',{class:'seg',role:'tablist','aria-label':'Secciones'},[['rank','General'],['pica','Pica pica'],['elo','Elo'],['shots','Shots']].map(([v,t])=>h('button',{role:'tab','aria-pressed':tab===v?'true':'false','aria-selected':tab===v?'true':'false',onclick:()=>{tab=v;render()}},t))),
+  return [h('h1',null,'Ranking'),groupBar(),h('button',{class:'wide',style:'margin:0 0 10px',onclick:()=>{playersBack='stats';go('players')}},h('span',{class:'row',style:'justify-content:center'},ic('user'),'Ver las stats de cada jugador')),h('div',{class:'seg',role:'tablist','aria-label':'Secciones'},[['rank','General'],['pica','Pica pica'],['elo','Elo'],['shots','Shots']].map(([v,t])=>h('button',{role:'tab','aria-pressed':tab===v?'true':'false','aria-selected':tab===v?'true':'false',onclick:()=>{tab=v;render()}},t))),
     h('div',{style:'height:14px'}),!counted(0).length?emptyBox('bars','Todavía no hay ranking','Se arma solo con los partidos aprobados por los dos equipos.','Jugar un partido',()=>go('play')):T[tab](st,ps)]}
 const sizeSeg=()=>seg([[0,'Todos'],[2,'De 2'],[4,'De 4'],[6,'De 6']],filt,v=>filt=v,'Tipo de partido');
 function tRank(st,ps){const {pairs,P,big}=st,k=ps.filter(([,r])=>r.pj>=MIN&&r.g).sort(byPct)[0];
@@ -84,14 +84,46 @@ function ficha(id,st){const {P,D,vs,F}=st,r=P[id],x=F[id],d=D[id],kv=(a,b)=>b&&h
   const mine=Object.fromEntries(Object.entries(vs).filter(([k])=>k.startsWith(id+'|')).map(([k,v])=>[k.split('|')[1],v])),du=good=>{const e=best(mine,v=>good?v.f-v.c:v.c-v.f,v=>v.j);return e&&nameOf(e[0])+' ('+sign(e[1].f-e[1].c)+')'};
   const k=kings(),ti=titles()[id];
   return [h('div',{class:'card'},h('div',{class:'row',style:'gap:14px'},(a=>(a.style.setProperty('--s','64px'),a))(avatar(id)),h('div',{class:'g'},h('b',{style:'font:800 26px Alegreya,Georgia,serif'},nameOf(id)),data.players[id].full&&h('div',{class:'soft'},data.players[id].full),h('div',{class:'goldtxt'},catLine(id)),elo().P[id]&&h('div',null,'Elo ',h('b',null,Math.round(elo().P[id].r))))),progress(id),
-      (k.truco===id||k.pica===id)&&h('p',{class:'goldtxt',style:'margin-top:10px'},joinY([k.truco===id&&'Rey del truco',k.pica===id&&'Rey del pica pica'].filter(Boolean)))),
+      (k.truco===id||k.pica===id||k.shot===id)&&h('p',{class:'goldtxt',style:'margin-top:10px'},joinY([k.truco===id&&'Rey del truco',k.pica===id&&'Rey del pica pica',k.shot===id&&'Rey del shot 🥴'].filter(Boolean)))),
     r?[h('div',{class:'tiles'},[[r.g,'ganados'],[pct(r.g,r.pj),'de '+r.pj],[sign(r.pf-r.pc),'puntos'],[r.streak>0?r.streak:0,'racha hoy'],[r.best,'mejor racha'],[r.shots,'castigos']].map(([a,b])=>h('div',{class:'tile'},h('b',null,a),h('small',null,b)))),
       box([kv('Mejor compañero',rel(x.mate,true)),kv('Con el que más pierde',rel(x.mate,false)),kv('Su víctima',rel(x.riv,true)),kv('Su verdugo',(e=>e&&nameOf(e[0])+' (le ganó '+(e[1].j-e[1].g)+' de '+e[1].j+')')(best(x.riv,v=>v.j<2?0:(v.j-v.g)/v.j,v=>v.j))),kv('Torneos ganados',ti),d&&kv('Duelos de pica pica',d.g+' de '+d.j+' ('+pct(d.g,d.j)+')'),d&&kv('En pica pica le gana a',du(true)),d&&kv('En pica pica sufre a',du(false))].filter(Boolean))]:h('p',{class:'soft c',style:'margin:14px 0'},'Todavía no jugó partidos aprobados.')]}
+
+/* ---------- grupos de amigos ---------- */
+function switchG(id){gsel=id;store.set('grupo',id);setup.teams=[[],[]];setup.act=0;shown=20;cupView='list';if(typeof cset!=='undefined'&&cset)cset.sel=[];render();scrollTo(0,0)}
+function groupBar(){if(!Object.keys(groups()).length)return false;const g=groups()[curG()],scope=['stats','players','me'].includes(view),bar=h('button',{class:'wide gbar',onclick:groupMenu},ic('team'),h('span',{class:'g'},h('small',null,'Grupo de amigos'),h('b',null,g?g.name:'Ninguno')),h('span',{class:'soft'},'Cambiar'));
+  return [scope&&seg([[false,'Mi grupo'],[true,'Global']],glob,v=>glob=v,'Qué partidos se cuentan'),isGlobal()?h('p',{class:'soft c',style:'margin:10px 0'},'Todos los jugadores de la app y todos los partidos.'):h('div',{style:scope?'margin-top:10px':''},bar)]}
+function groupMenu(){const l=myGroups(),cur=curG(),mine=!!me&&!!groups()[cur]?.members.includes(me);
+  sheet('Grupos de amigos',h('div',{class:'menu'},l.map(([id,g])=>h('button',{'aria-pressed':id===cur?'true':'false',onclick:()=>{close();switchG(id)}},ic(id===cur?'check':'team'),g.name+' · '+pl(g.members.length,'jugador','jugadores')))),
+    h('div',{class:'menu',style:'margin-top:14px'},mine&&h('button',{onclick:()=>invite(cur)},ic('share'),'Invitar a este grupo'),h('button',{onclick:()=>joinGroup()},ic('key'),'Unirme con un código'),h('button',{onclick:createGroup},ic('team'),'Crear un grupo nuevo'),mine&&h('button',{onclick:()=>renameGroup(cur)},ic('pen'),'Cambiar el nombre')))}
+/* para todo lo de grupos hay que saber quién sos en este celu */
+function needMe(then){if(me&&data.players[me])return then(me);
+  pickPlayer('¿Quién sos?','Si todavía no estás registrado, cerrá esto y tocá Soy nuevo.',playersSorted(true),id=>{iAm(id,true);then(id)})}
+function createGroup(){needMe(id=>{const name=field('Nombre del grupo',24,()=>ok(),{autocapitalize:'words'});
+  const ok=()=>{const v=name.value.trim();if(!v)return toast('Poné un nombre');name.blur();
+    withPin(id,async pin=>{if(!await send('createGroup',{id,pin,name:v}))return false;const gid=send.data.gid;setTimeout(()=>{switchG(gid);invite(gid,pin)},0);return true})};
+  sheet('Crear un grupo',h('p',{class:'soft'},'Arranca de cero, con su propio ranking y sus categorías.'),h('div',{class:'row',style:'margin-top:12px'},name),h('button',{class:'pri wide',onclick:ok},'Crear'));setTimeout(()=>name.focus(),50)})}
+function joinGroup(preset){needMe(id=>{const code=field('Código del grupo',8,()=>ok(),{autocapitalize:'characters',autocomplete:'off',value:preset||store.get('invita','')||''});
+  const ok=()=>{const v=code.value.trim();if(!v)return toast('Escribí el código');code.blur();
+    withPin(id,async pin=>{if(!await send('joinGroup',{id,pin,code:v}))return false;const gid=send.data.gid;store.set('invita',null);setTimeout(()=>{switchG(gid);toast('¡Ya estás en '+groups()[gid].name+'!',true)},0);return true})};
+  sheet('Unirme a un grupo',h('div',{class:'row',style:'margin-top:4px'},code),h('button',{class:'pri wide',onclick:ok},'Entrar'))})}
+function invite(gid,known){const go=async pin=>{let r;try{r=await call('groupCode',{gid,by:{id:me,pin}})}catch(e){toast(e.message);return false}
+    const url=location.origin+location.pathname+(PRUEBA?'?prueba=1&':'?')+'grupo='+r.code,name=groups()[gid].name;
+    setTimeout(()=>sheet('Invitar a '+name,h('p',{class:'soft'},'Pasales el link. Si ya tienen la app en el inicio, que escriban este código en Grupo → Unirme.'),h('p',{class:'codigo'},r.code),
+      h('button',{class:'pri wide',onclick:()=>share('Sumate a “'+name+'” en el anotador de truco. Código: '+r.code,null,url)},'Mandar la invitación')),0);return true};
+  if(known)go(known);else withPin(me,go)}
+function renameGroup(gid){const name=field('Nombre del grupo',24,()=>ok(),{autocapitalize:'words',value:groups()[gid].name});
+  const ok=()=>{name.blur();withPin(me,async pin=>{if(!await send('renameGroup',{gid,name:name.value,by:{id:me,pin}}))return false;setTimeout(()=>{render();toast('Listo',true)},0);return true})};
+  sheet('Cambiar el nombre',h('div',{class:'row'},name),h('button',{class:'pri wide',onclick:ok},'Guardar'));setTimeout(()=>name.focus(),50)}
+function offerAdd(gid,adder,id){confirmBox('¿Sumar a '+nameOf(id)+' a '+groups()[gid].name+'?',nameOf(adder)+' lo confirma con su PIN.','Sí, sumarlo',()=>setTimeout(()=>withPin(adder,async pin=>{if(!await send('addMember',{gid,id,by:{id:adder,pin}}))return false;setTimeout(render,0);return true}),0))}
+function inviteCard(){const c=store.get('invita',null);if(!c)return false;
+  return h('div',{class:'card'},h('div',{class:'row'},h('h2',{class:'g',style:'margin:0'},'Te invitaron a un grupo'),h('button',{class:'icon ghost','aria-label':'Ahora no',onclick:()=>{store.set('invita',null);render()}},ic('x'))),
+    h('div',{class:'row',style:'margin-top:10px'},h('button',{class:'g pri',onclick:()=>joinGroup(c)},'Ya tengo usuario'),h('button',{class:'g',onclick:newPlayer},'Soy nuevo')))}
+{const c=new URLSearchParams(location.search).get('grupo');if(c)store.set('invita',c.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8))}
 
 /* ---------- jugadores ---------- */
 let playersBack='me';
 function vPlayers(){const ids=playersSorted();
-  return [h('div',{class:'top'},h('button',{class:'icon','aria-label':'Volver',onclick:()=>go(playersBack)},ic('back')),h('h1',{style:'margin:0'},'Jugadores')),!ids.length?emptyBox('team','Todavía no hay nadie','Registrate vos y pasales el link a tus amigos.','Registrarme',newPlayer):[!me&&whoCard(),box(ids.map(id=>h('button',{class:'item'+(id===me?' me':''),onclick:()=>playerSheet(id)},avatar(id),h('span',{class:'g'},h('b',null,nameOf(id)+(id===me?' (vos)':'')),h('small',null,catLine(id)))))),
+  return [h('div',{class:'top'},h('button',{class:'icon','aria-label':'Volver',onclick:()=>go(playersBack)},ic('back')),h('h1',{style:'margin:0'},'Jugadores')),groupBar(),!ids.length?emptyBox('team','Todavía no hay nadie','Registrate vos y pasales el link a tus amigos.','Registrarme',newPlayer):[!me&&whoCard(),box(ids.map(id=>h('button',{class:'item'+(id===me?' me':''),onclick:()=>playerSheet(id)},avatar(id),h('span',{class:'g'},h('b',null,nameOf(id)+(id===me?' (vos)':'')),h('small',null,catLine(id)))))),
     h('button',{class:'pri wide',onclick:newPlayer},'Registrar jugador'),h('button',{class:'wide',onclick:catSheet},'Ver todas las categorías'),h('button',{class:'ghost wide',onclick:()=>share('¡Sumate al truco!',null,location.origin+location.pathname+location.search)},'Invitar a un amigo')]]}
 function changePin(id){withPin(id,async old=>{if(!await send('checkPin',{id,pin:old}))return false;setTimeout(()=>newPin('PIN nuevo',async pin=>{if(await send('changePin',{id,old,pin})){close();toast('PIN cambiado',true)}}),0);return true})}
 function accountButtons(id){const p=data.players[id],b=(icon,t,f)=>h('button',{onclick:f},ic(icon),t);
@@ -101,10 +133,10 @@ function playerSheet(id){sheet('',ficha(id,stats(0)),h('div',{class:'menu'},!me&
 
 /* ---------- mi perfil ---------- */
 function vProfile(){const group=[h('button',{class:'wide',onclick:()=>{playersBack='me';go('players')}},'Stats de los demás jugadores'),h('button',{class:'wide','data-s':'none',onclick:()=>{toggleSonido();render()}},mudo()?'Activar los sonidos':'Silenciar los sonidos')];
-  if(!me||!data.players[me]){const ids=playersSorted();return [h('h1',null,'Mi perfil'),emptyBox('user','¿Quién sos?',ids.length?'Elegí tu nickname para ver tus stats en este celu.':'Registrate para empezar a sumar.','Soy nuevo',newPlayer),
+  if(!me||!data.players[me]){const ids=playersSorted(true);return [h('h1',null,'Mi perfil'),emptyBox('user','¿Quién sos?',ids.length?'Elegí tu nickname para ver tus stats en este celu.':'Registrate para empezar a sumar.','Soy nuevo',newPlayer),
     h('div',{class:'row wrap',style:'margin-top:12px'},ids.map(id=>h('button',{class:'chip',onclick:()=>iAm(id)},avatar(id,true),nameOf(id)))),ids.length>0&&group]}
   const [head,...rest]=ficha(me,stats(0));
-  return [h('h1',null,'Mi perfil'),head,h('div',{class:'menu'},accountButtons(me).slice(0,3)),h('h2',null,'Mis stats'),rest,h('h2',null,'Mis datos'),h('div',{class:'menu'},accountButtons(me).slice(3)),group,
+  return [h('h1',null,'Mi perfil'),groupBar(),head,h('div',{class:'menu'},accountButtons(me).slice(0,3)),h('h2',null,'Mis stats'),rest,h('h2',null,'Mis datos'),h('div',{class:'menu'},accountButtons(me).slice(3)),group,
     h('button',{class:'ghost wide',onclick:()=>{me=null;store.set('yo',null);render();scrollTo(0,0)}},'No soy '+nameOf(me))]}
 /* recorta al centro y achica: la foto pesa unos pocos KB */
 const shrink=file=>new Promise((ok,no)=>{const u=URL.createObjectURL(file),i=new Image();
@@ -127,21 +159,21 @@ function avatarSheet(id){const a={...avOf(id)};let pic=null,drawing=false;
 
 /* ---------- partidos ---------- */
 let shown=20;
-function matchCard(id,m){const ok=m.ok||[null,null];return h('div',{class:'card'},h('div',{class:'row'},h('span',{class:'g soft'},new Date(m.date).toLocaleDateString('es-AR',{weekday:'short',day:'numeric',month:'short'})+' · a '+m.target+(m.papel?' · en papel':'')+(m.tor?' · '+m.tor.name:'')),
+function matchCard(id,m){const ok=m.ok||[null,null];return h('div',{class:'card'},!inG(m)&&groups()[gOf(m)]&&h('div',{class:'goldtxt'},'Grupo '+groups()[gOf(m)].name),h('div',{class:'row'},h('span',{class:'g soft'},new Date(m.date).toLocaleDateString('es-AR',{weekday:'short',day:'numeric',month:'short'})+' · a '+m.target+(m.papel?' · en papel':'')+(m.tor?' · '+m.tor.name:'')),
       !m.cola&&h('button',{class:'icon ghost','aria-label':'Opciones del partido',style:'margin:-8px -8px -8px 0',onclick:()=>menu(teamName(m.teams[0])+' contra '+teamName(m.teams[1]),[['share','Compartir el resultado',()=>shareMatch(m)],['trash','Borrar el partido',()=>delMatch(id,m),'danger']])},ic('dots'))),
     m.teams.map((t,i)=>h('div',{class:'mt'+(m.winner===i?' w':'')},stack(t),h('span',{class:'g'},teamName(t)),h('b',{class:'n'},m.score[i]))),
     m.cola?h('p',{class:'goldtxt'},'Guardado en este celu. Esperando señal.'):!m.by&&h('div',{style:'margin-top:6px;border-top:1px solid var(--line)'},[0,1].map(i=>h('div',{class:'ok',style:'padding:8px 0'},h('span',{class:'g soft'},ok[i]?'Aprobó '+nameOf(ok[i]):'Falta que apruebe '+(m.teams[i].length>1?'uno de ':'')+(m.teams[i].length>1?m.teams[i].map(nameOf).join(' / '):teamName(m.teams[i]))),ok[i]?h('span',{class:'goldtxt'},ic('check')):h('button',{class:m.teams[i].includes(me)?'pri':'',onclick:()=>approve(id,m,i,false)},'Aprobar')))))}
 function delMatch(id,m){confirmBox('¿Borrar el partido?','Deja de contar para todos. Lo tiene que confirmar uno de cada equipo con su PIN.','Sí, borrar',()=>{const pins=[];const step=i=>pickPlayer('Borrar: '+(i?'segundo equipo':'primer equipo'),'¿Quién confirma?',reg(m.teams[i]),p=>withPin(p,async pin=>{if(!i){if(!await send('checkPin',{id:p,pin}))return false;pins.push({id:p,pin});setTimeout(()=>step(1),0);return true}
     if(!await send('deleteMatch',{id,pins:[pins[0],{id:p,pin}]}))return false;setTimeout(()=>{render();toast('Partido borrado',true)},0);return true}));step(0)},true)}
-function vHistory(){const l=allMatches().sort((a,b)=>b[1].date-a[1].date),p=l.filter(([,m])=>!m.by).sort((a,b)=>myTurn(b[1])-myTurn(a[1])),d=l.filter(([,m])=>m.by);
-  return [h('h1',null,'Partidos'),!l.length?emptyBox('list','Todavía no hay partidos','Jueguen uno o carguen uno que anotaron en papel.','Jugar un partido',()=>go('play')):null,
+function vHistory(){const l=allMatches().filter(([,m])=>inG(m)||(!m.by&&!!me&&m.teams.flat().includes(me))).sort((a,b)=>b[1].date-a[1].date),p=l.filter(([,m])=>!m.by).sort((a,b)=>myTurn(b[1])-myTurn(a[1])),d=l.filter(([,m])=>m.by);
+  return [h('h1',null,'Partidos'),groupBar(),!l.length?emptyBox('list','Todavía no hay partidos','Jueguen uno o carguen uno que anotaron en papel.','Jugar un partido',()=>go('play')):null,
     p.length>0&&[h('h2',{style:'margin-top:0'},'Falta aprobar ('+p.length+')'),p.map(([id,m])=>matchCard(id,m))],d.length>0&&[p.length>0&&h('h2',null,'Aprobados'),d.slice(0,shown).map(([id,m])=>matchCard(id,m))],
     d.length>shown&&h('button',{class:'wide',onclick:()=>{shown+=20;render()}},'Ver más'),h('button',{class:'wide',onclick:openPaper},'Cargar un partido en papel')]}
 
 /* ---------- torneos ---------- */
 let cupView='list';
 const cset={name:'',per:2,format:'liga',target:30,pica:'diferencia',from:5,to:25,sel:[]};
-const cups=()=>data.tournaments||{};
+const cups=()=>Object.fromEntries(Object.entries(data.tournaments||{}).filter(([,t])=>inG(t)));
 const chunks=(a,n)=>Array.from({length:Math.ceil(a.length/n)},(_,i)=>a.slice(i*n,i*n+n));
 const same=(a,b)=>a.length===b.length&&a.every(x=>b.includes(x));
 /* partido jugado para ese cruce: primero el validado; si cambió quién juega, el viejo no cuenta */
@@ -165,19 +197,19 @@ function knockout(id,t){const n=t.teams.length,BYE='bye';let o=[0];while(o.lengt
   return {rounds,champ:cur[0]?[cur[0]]:null}}
 const fixture=(id,t)=>t.format==='liga'?league(id,t):knockout(id,t);
 function titles(){const n={};Object.entries(cups()).forEach(([id,t])=>(fixture(id,t).champ||[]).forEach(team=>team.forEach(p=>n[p]=(n[p]||0)+1)));return n}
-function playCup(id,t,g){if(live)return toast('Hay un partido en curso. Terminalo primero.');start({size:t.per*2,target:t.target,pica:t.pica,from:t.from,to:t.to,teams:[g.a,g.b],tor:{id,key:g.key,name:t.name}})}
+function playCup(id,t,g){if(live)return toast('Hay un partido en curso. Terminalo primero.');start({size:t.per*2,target:t.target,pica:t.pica,from:t.from,to:t.to,teams:[g.a,g.b],tor:{id,key:g.key,name:t.name},g:gOf(t)||undefined})}
 function vCup(){if(cupView==='new')return cupNew();const t=cups()[cupView];if(t)return cupOne(cupView,t);
   const l=Object.entries(cups()).sort((a,b)=>b[1].date-a[1].date),won=Object.entries(titles()).sort((a,b)=>b[1]-a[1]);
-  return [h('h1',null,'Torneos'),!l.length?emptyBox('cup','Armen el primer torneo','Todos contra todos o eliminación directa. Los cruces y la tabla se hacen solos.','Nuevo torneo',()=>{cupView='new';render()}):[h('button',{class:'pri wide',style:'margin:0 0 12px',onclick:()=>{cupView='new';render()}},'Nuevo torneo'),
+  return [h('h1',null,'Torneos'),groupBar(),!l.length?emptyBox('cup','Armen el primer torneo','Todos contra todos o eliminación directa. Los cruces y la tabla se hacen solos.','Nuevo torneo',()=>{cupView='new';render()}):[h('button',{class:'pri wide',style:'margin:0 0 12px',onclick:()=>{cupView='new';render()}},'Nuevo torneo'),
     l.map(([id,t])=>{const f=fixture(id,t),gs=f.rounds.flatMap(r=>r.games).filter(g=>!g.free);return h('button',{class:'card item',style:'padding:12px 14px;border:1px solid var(--line)',onclick:()=>{cupView=id;render();scrollTo(0,0)}},ic('cup'),h('span',{class:'g'},h('b',null,t.name),h('small',null,(t.format==='liga'?'Todos contra todos':'Eliminación')+' · '+gs.filter(g=>g.win!=null).length+' de '+pl(gs.length,'partido','partidos')),f.champ&&h('small',{class:'goldtxt'},'Ganó '+f.champ.map(teamName).join(' / '))))}),
     won.length>0&&[h('h2',null,'Ranking de campeones'),box(won.map(([id,n],i)=>line(i,id,pl(n,'título','títulos'),n)))]]]}
-function cupNew(){document.body.classList.add('bar');const c=cset;c.sel=c.sel.filter(id=>data.players[id]);const teams=chunks(c.sel,c.per),ok=teams.length>=2&&c.sel.length%c.per===0;
+function cupNew(){document.body.classList.add('bar');const c=cset;c.sel=c.sel.filter(id=>members().includes(id));const teams=chunks(c.sel,c.per),ok=teams.length>=2&&c.sel.length%c.per===0;
   return [h('div',{class:'top'},h('button',{class:'icon','aria-label':'Volver',onclick:()=>{cupView='list';render()}},ic('back')),h('h1',{style:'margin:0'},'Nuevo torneo')),h('div',{class:'row'},h('input',{class:'g',placeholder:'Nombre del torneo','aria-label':'Nombre del torneo',maxlength:24,value:c.name,oninput:e=>c.name=e.target.value})),
     h('h2',null,'Formato'),seg([['liga','Todos contra todos'],['llave','Eliminación']],c.format,v=>c.format=v,'Formato'),h('h2',null,'Equipos de'),seg([[1,'1'],[2,'2'],[3,'3']],c.per,v=>c.per=v,'Jugadores por equipo'),h('h2',null,'¿A cuánto?'),seg([[15,'15'],[30,'30']],c.target,v=>setTarget(c,v),'Puntos'),c.per===3&&picaRow(c),
     h('h2',null,'¿Quiénes juegan?'),h('div',{class:'row wrap'},playersSorted().map(id=>h('button',{class:'chip',style:c.sel.includes(id)?'background:#f5ecd2;color:#17331f':'','aria-pressed':c.sel.includes(id)?'true':'false',onclick:()=>{const k=c.sel.indexOf(id);k>=0?c.sel.splice(k,1):c.sel.push(id);render()}},avatar(id,true),nameOf(id)))),
     c.sel.length>0&&c.per>1&&[h('h2',null,'Equipos'),box(teams.map((t,i)=>h('div',{class:'item'},h('span',{class:'pos'},i+1),stack(t),h('span',{class:'g'},teamName(t),t.length<c.per&&h('small',null,'Falta'+(c.per-t.length>1?'n ':' ')+(c.per-t.length)))))) ,h('p',{class:'soft'},'Se arman en el orden en que los tocás, o por sorteo.')],
     h('div',{class:'sticky'},h('div',{class:'row'},ok&&c.per>1&&h('button',{onclick:()=>{c.sel=shuffle(c.sel);buzz([10,40,10]);render()}},h('span',{class:'row'},ic('dice'),'Sortear')),h('button',{class:'pri',disabled:!ok,onclick:()=>{if(!c.name.trim())return toast('Falta el nombre del torneo');
-      pickPlayer('¿Quién lo organiza?','Confirma con su PIN. Solo esa persona lo puede borrar.',[...c.sel].sort((a,b)=>(b===me)-(a===me)),pid=>withPin(pid,async pin=>{const id='t'+uid(),{name,per,format,target,pica,from,to}=c,ok=await send('saveTournament',{id,by:{id:pid,pin},t:{name:name.trim(),per,format,target,pica,from,to,teams:shuffle(chunks(c.sel,per))}});if(ok){c.name='';c.sel=[];cupView=id;setTimeout(()=>{render();scrollTo(0,0)},0)}return ok}))}},ok?'Crear torneo':'Elegí los jugadores')))]}
+      pickPlayer('¿Quién lo organiza?','Confirma con su PIN. Solo esa persona lo puede borrar.',[...c.sel].sort((a,b)=>(b===me)-(a===me)),pid=>withPin(pid,async pin=>{const id='t'+uid(),{name,per,format,target,pica,from,to}=c,ok=await send('saveTournament',{id,by:{id:pid,pin},t:{g:curG()||undefined,name:name.trim(),per,format,target,pica,from,to,teams:shuffle(chunks(c.sel,per))}});if(ok){c.name='';c.sel=[];cupView=id;setTimeout(()=>{render();scrollTo(0,0)},0)}return ok}))}},ok?'Crear torneo':'Elegí los jugadores')))]}
 function cupOne(id,t){const f=fixture(id,t);
   const side=(g,i)=>{const T=i?g.b:g.a;return h('div',{class:'mt'+(g.win===i?' w':'')},T&&stack(T),h('span',{class:'g'},T?teamName(T):'A definir'),g.m&&h('b',{class:'n'},g.m.score[i]))};
   const act=g=>g.a&&g.b&&(!g.m?(live?.tor?.id===id&&live.tor.key===g.key?h('button',{class:'wide',onclick:()=>go('play')},'Seguir anotando'):h('button',{class:'pri wide',onclick:()=>playCup(id,t,g)},'Jugar')):!g.m.by&&h('button',{class:'wide',onclick:()=>go('history')},'Falta aprobar'));

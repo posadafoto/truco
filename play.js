@@ -4,7 +4,7 @@ const setup=Object.assign({size:4,target:30,pica:'diferencia',from:5,to:25},stor
 let fin=null,paper=null,watchId=null;
 const seg=(opts,val,set,label)=>h('div',{class:'seg',role:'group','aria-label':label},opts.map(([v,t])=>h('button',{'aria-pressed':val===v?'true':'false',onclick:()=>{set(v);render()}},t)));
 const isFull=s=>s.teams.every(t=>t.length===s.size/2);
-function clean(s){s.teams=s.teams.map(t=>t.filter(id=>isGuest(id)||data.players[id]))}
+function clean(s){const ok=members();s.teams=s.teams.map(t=>t.filter(id=>isGuest(id)||ok.includes(id)))}
 function addGuest(s){const used=s.teams.flat().map(id=>norm(nameOf(id)));let k=1;while(used.includes(norm('Invitado '+k)))k++;
   const name=field('Nombre del invitado (opcional)',12,()=>ok(),{autocapitalize:'words'});
   const ok=()=>{const v=name.value.replace(/[|]/g,'').trim()||'Invitado '+k,n=norm(v);if(used.includes(n)||Object.values(data.players).some(p=>norm(p.name)===n))return toast('Ya hay un '+v+'. Poné otro nombre.');
@@ -30,19 +30,21 @@ function picaOpts(s){const draw=()=>sheet('Pica pica',h('h2',{style:'margin-top:
     s===setup&&isFull(s)&&[h('h2',null,'¿Quién contra quién?'),s.teams[0].map((a,i)=>h('div',{class:'row',style:'margin-top:8px'},h('b',{class:'g'},nameOf(a)),h('span',{class:'soft'},'contra'),rivalSel(s.teams[1],i,draw,nameOf(a))))],
     h('button',{class:'pri wide',onclick:()=>{close();render()}},'Listo'));draw()}
 const picaRow=s=>h('button',{class:'wide row',style:'font-weight:400;text-align:left',onclick:()=>picaOpts(s)},ic('swords'),h('span',{class:'g'},h('b',null,'Pica pica'),' a '+s.pica+', de '+s.from+' a '+s.to),ic('pen'));
-function start(o){fin=null;live={id:uid(),date:Date.now(),events:[],tor:null,...o,code:newCode(),teams:o.teams.map(t=>[...t])};store.set('mesa',{size:setup.size,target:setup.target,pica:setup.pica,from:setup.from,to:setup.to});view='play';saveLive();buzz(20);sfx('deal');render();scrollTo(0,0)}
+function start(o){fin=null;live={id:uid(),date:Date.now(),events:[],tor:null,...o,g:o.g||curG()||undefined,code:newCode(),teams:o.teams.map(t=>[...t])};store.set('mesa',{size:setup.size,target:setup.target,pica:setup.pica,from:setup.from,to:setup.to});view='play';saveLive();buzz(20);sfx('deal');render();scrollTo(0,0)}
 
-function vHome(){document.body.classList.add('bar');const n=Object.keys(data.players).length,falta=setup.size-setup.teams.flat().length,ok=isFull(setup);
-  const last=allMatches().filter(([,m])=>!m.tor&&(!me||m.teams.flat().includes(me))).sort((a,b)=>b[1].date-a[1].date)[0]?.[1];
-  const mine=me?pend():[],others=Object.entries(data.live||{});
+function vHome(){document.body.classList.add('bar');const n=Object.keys(data.players).length,alone=!!me&&data.players[me]&&Object.keys(groups()).length>0&&!myGroups().length,falta=setup.size-setup.teams.flat().length,ok=isFull(setup);
+  const last=allMatches().filter(([,m])=>!m.tor&&inG(m)&&(!me||m.teams.flat().includes(me))).sort((a,b)=>b[1].date-a[1].date)[0]?.[1];
+  const mine=me?pend():[],others=Object.entries(data.live||{}).filter(([,l])=>!Object.keys(groups()).length||myGroups().some(([k])=>k===gOf(l.m)));
   if(!loaded)return [h('div',{class:'logo'},'Truco'),offline?h('div',{class:'card empty',style:'margin-top:16px'},h('p',null,'Para empezar hace falta señal la primera vez.'),h('button',{class:'pri wide',onclick:refresh},'Reintentar')):h('p',{class:'soft',style:'margin-top:16px'},'Barajando…')];
   return [h('div',{class:'top'},h('div',{class:'logo'},'Truco'),me&&data.players[me]&&h('button',{class:'chip','aria-label':'Mi perfil',onclick:()=>go('me')},avatar(me),nameOf(me))),
     PRUEBA&&h('div',{class:'off'},h('b',null,'Modo prueba. '),'Nada de esto toca los datos reales. ',h('button',{class:'ghost',style:'min-height:44px;padding:2px 4px',onclick:()=>confirmBox('Empezar de cero','Se borran los partidos, torneos y jugadores de esta prueba.','Sí, borrar',async()=>{if(await send('reset')){live=null;fin=null;queue=[];me=null;store.set('yo',null);store.set('cola',[]);saveLive();render()}},true)},'Empezar de cero')),
     typeof installCard==='function'&&installCard(),
+    inviteCard(),!alone&&groupBar(),
     others.map(([id,l])=>{const s=score(l.m);return h('button',{class:'card item',style:'padding:12px 14px;border:1px solid #ff8a7a90',onclick:()=>{watchId=id;view='watch';render();scrollTo(0,0)}},h('span',{class:'g'},h('small',null,h('span',{class:'dot'}),'Se está jugando'),h('b',null,teamName(l.m.teams[0])+' '+s[0]+' – '+s[1]+' '+teamName(l.m.teams[1]))),ic('eye'))}),
     mine.length>0&&h('button',{class:'card item',style:'padding:12px 14px',onclick:()=>go('history')},ic('clock'),h('span',{class:'g'},h('b',null,mine.length===1?'Tenés 1 partido por aprobar':'Tenés '+mine.length+' partidos por aprobar'),h('small',null,'No cuentan hasta que los apruebes'))),
     !me&&n>0&&!whoCard.off&&whoCard(),
-    n===0?emptyBox('team','Arranquemos por ustedes','Registrate vos y pasales el link a tus amigos.','Registrarme',newPlayer):[
+    alone&&emptyBox('team','Todavía no estás en ningún grupo','Entrá con el código que te pasen, o armá el tuyo.','Unirme con un código',()=>joinGroup()),
+    alone?h('button',{class:'wide',onclick:createGroup},'Crear un grupo'):n===0?emptyBox('team','Arranquemos por ustedes','Registrate vos y pasales el link a tus amigos.','Registrarme',newPlayer):[
     h('h2',{style:'margin-top:8px'},'¿Cuántos juegan?'),seg([[2,'2'],[4,'4'],[6,'6']],setup.size,v=>{setup.size=v;setup.teams=setup.teams.map(t=>t.slice(0,v/2))},'Cantidad de jugadores'),
     h('h2',null,'¿A cuánto?'),seg([[15,'15'],[30,'30']],setup.target,v=>setTarget(setup,v),'Puntos'),
     setup.size===6&&picaRow(setup),
@@ -53,7 +55,7 @@ function vHome(){document.body.classList.add('bar');const n=Object.keys(data.pla
     h('div',{class:'sticky'},h('div',{class:'row'},ok&&h('button',{onclick:()=>{const all=setup.teams.flat(),k=setup.size/2;let a,i=0;do a=shuffle(all);while(++i<50&&reg(all).length>1&&noCount([a.slice(0,k),a.slice(k)]));setup.teams=[a.slice(0,k),a.slice(k)];buzz([10,40,10]);render()}},h('span',{class:'row'},ic('dice'),'Sortear')),
       h('button',{class:'pri',disabled:!ok,onclick:()=>{const t=setup.teams;setup.teams=[[],[]];setup.act=0;start({size:setup.size,target:setup.target,pica:setup.pica,from:setup.from,to:setup.to,teams:t})}},ok?'Repartir':falta===1?'Falta 1 jugador':'Faltan '+falta+' jugadores')))]]}
 function whoCard(){return h('div',{class:'card'},h('div',{class:'row'},h('h2',{class:'g',style:'margin:0'},'¿Quién sos?'),h('button',{class:'icon ghost','aria-label':'Ahora no',onclick:()=>{whoCard.off=true;render()}},ic('x'))),h('p',{class:'soft',style:'margin-bottom:10px'},'Así aparecés primero y ves tus partidos por aprobar.'),
-  h('div',{class:'row wrap'},playersSorted().slice(0,12).map(id=>h('button',{class:'chip',onclick:()=>iAm(id)},avatar(id,true),nameOf(id))),h('button',{class:'chip ghost',onclick:newPlayer},'Soy nuevo')))}
+  h('div',{class:'row wrap'},playersSorted(true).slice(0,24).map(id=>h('button',{class:'chip',onclick:()=>iAm(id)},avatar(id,true),nameOf(id))),h('button',{class:'chip ghost',onclick:newPlayer},'Soy nuevo')))}
 
 /* ---------- partido ---------- */
 const score=m=>m.events.reduce((s,e)=>[s[0]+e.add[0],s[1]+e.add[1]],[0,0]).map(x=>Math.max(0,Math.min(m.target,x)));
@@ -144,7 +146,7 @@ function picaModal(){stopPica();sfx('pica');const m=live,pts=m.teams[0].map(()=>
 
 /* ---------- final: resultado, aprobación, revancha ---------- */
 function record(m,s,w){const shots={};m.events.forEach(e=>Object.entries(e.drinks||{}).forEach(([id,n])=>{if(n)shots[id]=(shots[id]||0)+n}));
-  return {shots,tor:m.tor||null,date:m.date,size:m.size,target:m.target,pica:m.pica,teams:m.teams,score:s,winner:w,by:null,duels:m.events.flatMap((e,r)=>(e.duels||[]).map(d=>({...d,r})))}}
+  return {shots,g:m.g,tor:m.tor||null,date:m.date,size:m.size,target:m.target,pica:m.pica,teams:m.teams,score:s,winner:w,by:null,duels:m.events.flatMap((e,r)=>(e.duels||[]).map(d=>({...d,r})))}}
 /* mejor saldo en los duelos de ese partido */
 function picaBest(m){const b={};(m.duels||[]).forEach(d=>{b[d.a]=(b[d.a]||0)+d.pa-d.pb;b[d.b]=(b[d.b]||0)+d.pb-d.pa});const e=Object.entries(b).sort((x,y)=>y[1]-x[1]);return e[0]&&e[0][1]>0&&(!e[1]||e[1][1]<e[0][1])?e[0]:null}
 function endLive(){if(live){live=null;saveLive()}}
@@ -163,7 +165,7 @@ function vWin(){if(!fin||(fin.live&&!fin.saved)){const s=score(live),w=s.findInd
     return [h('div',{class:'win'},h('div',{class:'cup'},ic('cup')),h('h1',null,(W.length>1?'¡Ganaron ':'¡Ganó ')+teamName(W)+'!'),
         h('div',{class:'res'},h('span',null,m.score[m.winner]),h('small',null,'a'),h('span',{class:'l'},m.score[1-m.winner])),h('p',{class:'soft'},'contra '+teamName(L))),
       h('div',{class:'card',style:'margin-top:14px'},h('h2',{style:'margin:0'},'Partido de invitados'),h('p',{class:'soft'},'Un equipo es todo de invitados, así que no suma ni se guarda.')),
-      h('button',{class:'pri wide',onclick:()=>{const o={size:m.size,target:m.target,pica:m.pica,from:setup.from,to:Math.min(setup.to,m.target),teams:m.teams};done();start(o)}},'Revancha'),
+      h('button',{class:'pri wide',onclick:()=>{const o={size:m.size,target:m.target,pica:m.pica,from:setup.from,to:Math.min(setup.to,m.target),teams:m.teams,g:m.g};done();start(o)}},'Revancha'),
       h('button',{class:'wide',onclick:()=>{done();go('play')}},'Armar otro partido'),
       h('button',{class:'ghost wide',onclick:()=>{live.events.pop();fin=null;saveLive();render()}},'Me equivoqué: deshacer el último punto')]}
   const leave=v=>{const tor=m.tor;fin=null;paper=null;if(v==='tor'){view='cup';cupView=tor.id;render();scrollTo(0,0)}else go(v)};
@@ -175,7 +177,7 @@ function vWin(){if(!fin||(fin.live&&!fin.saved)){const s=score(live),w=s.findInd
     !fin.saved?[h('button',{class:'wide',onclick:async()=>{if(await saveFin(null))render()}},'Guardar y aprobar después'),
         fin.live?h('button',{class:'ghost wide',onclick:()=>{live.events.pop();fin=null;saveLive();render()}},'Me equivoqué: deshacer el último punto'):h('button',{class:'ghost wide',onclick:()=>{fin=null;view='paper';render()}},'Volver a corregir')]:
       [h('div',{class:'row',style:'margin-top:10px'},h('button',{class:'g',onclick:()=>shareMatch(m)},h('span',{class:'row',style:'justify-content:center'},ic('share'),'Compartir')),
-        m.tor?h('button',{class:'g pri',onclick:()=>leave('tor')},'Volver al torneo'):h('button',{class:'g pri',onclick:()=>{const o={size:m.size,target:m.target,pica:m.pica||'diferencia',from:setup.from,to:Math.min(setup.to,m.target),teams:m.teams};start(o)}},'Revancha')),
+        m.tor?h('button',{class:'g pri',onclick:()=>leave('tor')},'Volver al torneo'):h('button',{class:'g pri',onclick:()=>{const o={size:m.size,target:m.target,pica:m.pica||'diferencia',from:setup.from,to:Math.min(setup.to,m.target),teams:m.teams,g:m.g};start(o)}},'Revancha')),
        h('button',{class:'ghost wide',onclick:()=>leave('history')},'Ver los partidos'),h('button',{class:'ghost wide',style:'margin:0',onclick:()=>leave('play')},'Armar otro partido')]]}
 
 /* ---------- partido anotado en papel ---------- */
@@ -189,7 +191,7 @@ function vPaper(){if(!paper){view='history';return vHistory()}const c=paper,full
     h('h2',null,'Equipos'),picker(c),
     full&&[h('h2',null,'¿Quién ganó?'),seg([0,1].map(i=>[i,teamName(c.teams[i])]),c.winner,v=>c.winner=v,'Ganador')],
     full&&c.winner!==null&&[h('h2',null,'¿Cuántos puntos hicieron los que perdieron?'),h('select',{'aria-label':'Puntos del equipo que perdió',style:'width:100%',onchange:e=>{e.target.blur();c.loser=e.target.value===''?null:+e.target.value;render()}},h('option',{value:'',selected:c.loser===null},'Elegí los puntos'),Array.from({length:c.target},(_,k)=>c.target-1-k).map(k=>h('option',{value:k,selected:c.loser===k},k+(c.target===30?(k>15?' ('+(k-15)+' buenas)':' (malas)'):''))))],
-    h('button',{class:'pri wide',style:'margin-top:18px',disabled:!ok,onclick:()=>{const d=paperDate();if(d===null)return toast('Revisá la fecha');fin={id:c.id,live:false,saved:false,rec:{papel:true,date:d,size:c.size,target:c.target,pica:'diferencia',teams:c.teams.map(t=>[...t]),score:[0,1].map(i=>i===c.winner?c.target:c.loser),winner:c.winner,by:null,duels:[],shots:{},tor:null}};view='play';render();scrollTo(0,0)}},'Seguir a la aprobación')]}
+    h('button',{class:'pri wide',style:'margin-top:18px',disabled:!ok,onclick:()=>{const d=paperDate();if(d===null)return toast('Revisá la fecha');fin={id:c.id,live:false,saved:false,rec:{g:curG()||undefined,papel:true,date:d,size:c.size,target:c.target,pica:'diferencia',teams:c.teams.map(t=>[...t]),score:[0,1].map(i=>i===c.winner?c.target:c.loser),winner:c.winner,by:null,duels:[],shots:{},tor:null}};view='play';render();scrollTo(0,0)}},'Seguir a la aprobación')]}
 
 /* ---------- partido en vivo ---------- */
 let pushT=0,pushing=false,again=false;

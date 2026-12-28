@@ -70,10 +70,10 @@ async function call(fn,args){let r;
   try{const c=new AbortController(),t=setTimeout(()=>c.abort(),25000);r=await fetch(window.API_URL,{method:'POST',signal:c.signal,body:JSON.stringify({fn,args:args||{},modo:MODO})}).then(x=>x.json());clearTimeout(t)}
   catch(e){const x=Error('Sin señal. Probá de nuevo en un rato.');x.offline=true;offline=true;throw x}
   offline=false;if(r.error)throw Error(r.error.replace(/^.*Error: /,''));return r.ok}
-function take(d){if(d.players){data={players:d.players,matches:d.matches,tournaments:d.tournaments||{},live:d.live||{}};loaded=true;queue=queue.filter(q=>!data.matches[q.id]);store.set('cola',queue);store.set('datos',{players:data.players,matches:data.matches,tournaments:data.tournaments});syncPhotos()}else if(d.live)data.live=d.live}
+function take(d){if(d.players){data={players:d.players,matches:d.matches,tournaments:d.tournaments||{},groups:d.groups||{},live:d.live||{}};loaded=true;queue=queue.filter(q=>!data.matches[q.id]);store.set('cola',queue);store.set('datos',{players:data.players,matches:data.matches,tournaments:data.tournaments,groups:data.groups});syncPhotos()}else if(d.live)data.live=d.live}
 /* acción de una persona: bloquea hasta la respuesta y avisa si algo falla */
 async function send(fn,args,quiet){if(busy)return false;busy=true;seq++;document.body.classList.add('busy');
-  try{take(await call(fn,args));return true}catch(e){send.err=e;if(!quiet)toast(e.message);return false}
+  try{send.data=await call(fn,args);take(send.data);return true}catch(e){send.err=e;if(!quiet)toast(e.message);return false}
   finally{busy=false;document.body.classList.remove('busy')}}
 /* actualización de fondo: si mientras tanto alguien guardó algo, se descarta */
 async function refresh(){if(busy)return;const s=seq;
@@ -98,16 +98,28 @@ async function syncPhotos(){const need=Object.entries(data.players).filter(([id,
   loadingPhotos=false}
 const photoOf=id=>data.players[id]?.ph?photos[id]?.d:null;
 function face(av,name,img){const e=h('span',{class:'av',style:'background:'+COL[av.c],'aria-hidden':'true'});if(img)e.append(h('img',{src:img,alt:''}));else if(av.i)e.append(svg(FIG[av.i]));else e.append((name||'?').trim().slice(0,2).toUpperCase());return e}
-function avatar(id,plain){const e=face(avOf(id),nameOf(id),photoOf(id));if(isGuest(id))e.classList.add('guest');if(!plain){const k=kings();if(k.truco===id)e.append(h('span',{class:'badge'},svg(IC.crown)));if(k.pica===id)e.append(h('span',{class:'badge'},svg(IC.swords)))}return e}
+function avatar(id,plain){const e=face(avOf(id),nameOf(id),photoOf(id));if(isGuest(id))e.classList.add('guest');if(!plain){const k=kings();if(k.truco===id)e.append(h('span',{class:'badge'},svg(IC.crown)));if(k.pica===id)e.append(h('span',{class:'badge pica'},svg(IC.swords)));if(k.shot===id)e.append(h('span',{class:'badge shot','aria-label':'Rey del shot'},'🥴'))}return e}
 const stack=t=>h('span',{class:'stack'},t.map(id=>avatar(id,true)));
 /* vos primero, después los que más juegan */
-function playersSorted(){const n={};allMatches().forEach(([,m])=>m.teams.flat().forEach(p=>n[p]=(n[p]||0)+1));return Object.keys(data.players).sort((a,b)=>(b===me)-(a===me)||(n[b]||0)-(n[a]||0)||nameOf(a).localeCompare(nameOf(b)))}
+/* ---------- grupos de amigos: cada uno tiene sus partidos, ranking, categorías y torneos ---------- */
+const groups=()=>data.groups||{};
+const baseId=()=>Object.keys(groups()).find(k=>groups()[k].base);
+const myGroups=()=>Object.entries(groups()).filter(([,g])=>!me||!data.players[me]||g.members.includes(me)).sort((a,b)=>a[1].date-b[1].date);
+let gsel=store.get('grupo',null);
+function curG(){const g=groups()[gsel];if(g&&(!me||!data.players[me]||g.members.includes(me)))return gsel;return myGroups()[0]?.[0]||null}
+const gOf=m=>m.g||baseId()||null,inG=m=>!Object.keys(groups()).length||isGlobal()||gOf(m)===curG();
+/* la tabla global junta todo, y solo cambia lo que se ve en Ranking y perfiles: se juega siempre para un grupo */
+let glob=false;
+const isGlobal=()=>glob&&['stats','players','me'].includes(view);
+/* registrados del grupo que se está mirando */
+const members=()=>Object.keys(groups()).length&&!isGlobal()?(groups()[curG()]?.members||[]).filter(id=>data.players[id]):Object.keys(data.players);
+function playersSorted(everyone){const n={};allMatches().forEach(([,m])=>m.teams.flat().forEach(p=>n[p]=(n[p]||0)+1));return (everyone?Object.keys(data.players):members()).sort((a,b)=>(b===me)-(a===me)||(n[b]||0)-(n[a]||0)||nameOf(a).localeCompare(nameOf(b)))}
 
 /* ---------- categorías: una por partido ganado, nunca se baja ---------- */
 const CAT='Pichón|Pichón con plumas|Mirón de mesa|Cebador de mate|Repartidor de cartas|El que pregunta qué vale más|Contador de porotos|Perdedor de fósforos|Aprendiz de mentiroso|Cuatro de copas|Cinco sin palo|Seis de nada|Siete falso|Sota dormida|Caballo cansado|Rey sin corona|Mano fría|Dos con suerte|Tres confiado|Ancho falso|Vino con soda|Campeón de la vereda|Fantasma del club|Vivo de sobremesa|Cantor de envido|Don Querendón|Doctor No Quiero|Guiñador serial|Cejas inquietas|Rey de la seña falsa|Veinte clavados|Veintitrés con cara de treinta|Veintisiete orgulloso|Veintiocho peligroso|Veintinueve y me planto|Treinta de mano|Treinta y uno picante|Treinta y dos letal|Treinta y tres de mano|Son buenas|Choripán bravo|Fernet sin espuma|Parrillero mentiroso|Chimichurri picante|Vacío con ancho|Entraña jugosa|Dueño de la parrilla|Aplauso para el asador|Tío que nunca pierde|Cuñado insoportable|Gaucho de departamento|Gaucho con facón|Payador del truco|Compadrito|Guapo de esquina|Malevo|Matrero|Cacique de la mesa|Comisario del pica pica|Patrón de la estancia|Licenciado en mentiras|Ingeniero del retruco|Máster en faroles|Doctor en falta envido|Cara de piedra|Hipnotizador de rivales|Vidente de cartas|Ilusionista del mazo|Cirujano del vale cuatro|Nobel de la mentira|Siete de oro|Siete de espada|Ancho de basto|Ancho de espada|Domador de anchos|Cazador de pichones|Terror del club|Verdugo de cuñados|Dueño de los fósforos|Incendiario|Prócer del truco|Estatua en la plaza|Estampita en la billetera|Figurita difícil|Feriado nacional|Cara en el billete|Patrimonio de la mesa|Leyenda viva|Mito de sobremesa|Semidiós del retruco|Brujo de los 33|Inmortal del vale cuatro|Extraterrestre del mazo|Dueño del azar|Emperador de las buenas|Titán de la falta envido|Oráculo del ancho|Faraón del retruco|El que inventó el truco|Ancho Eterno|Dios del Envido|Dios del Retruco|Dios del Vale Cuatro|Dios de la Mentira|Dios del Fosforito|Dios del Pica Pica|Dios del Asado|Dios de los Anchos|Dios de Todos los Mazos|DIOS DEL TRUCO'.split('|');
 const TRAMO=['La pichonera','Las cartas flojas','El bufet del club','El envido','El asado','Los guapos','La universidad de la mentira','Las bravas','Los próceres','El más allá','El Olimpo del truco'];
 const HUM=99,POR=5; // hasta la 100 se sube con cada victoria; las 10 de Dios piden 5 cada una
-function wins(id){return Object.values(data.matches).filter(m=>m.by&&m.teams[m.winner].includes(id)).length}
+function wins(id){return Object.values(data.matches).filter(m=>m.by&&inG(m)&&m.teams[m.winner].includes(id)).length}
 function cat(id){const w=wins(id),n=w<=HUM?w:Math.min(CAT.length-1,HUM+Math.floor((w-HUM)/POR)),top=n===CAT.length-1;return {w,n,name:CAT[n],next:top?null:CAT[n+1],falta:top?0:n<HUM?1:POR-(w-HUM)%POR}}
 const catLine=id=>{const c=cat(id);return 'Cat. '+(c.n+1)+' · '+c.name};
 function progress(id){const c=cat(id),d=c.n%10+1,k=Math.floor(c.n/10);return h('div',{class:'prog'},h('div',{class:'pb',role:'img','aria-label':d+' de 10 en '+TRAMO[k]},Array.from({length:10},(_,i)=>h('i',{class:i<d?'f':''}))),h('small',null,TRAMO[k]+': '+d+' de 10. '+(c.next?(c.falta===1?'Con una victoria más: ':'Con '+c.falta+' victorias más: ')+c.next:'Llegaste a lo más alto')))}
@@ -115,7 +127,7 @@ function progress(id){const c=cat(id),d=c.n%10+1,k=Math.floor(c.n/10);return h('
 function levels(ids){return Object.fromEntries(reg(ids).map(i=>[i,cat(i).n]))}
 function cheer(before){const up=Object.keys(before).filter(i=>cat(i).n>before[i]);if(!up.length)return;buzz([40,60,40,60,120]);setTimeout(()=>sfx('level'),900);
   sheet('¡Subieron de categoría!'.replace('Subieron',up.length>1?'Subieron':'Subió'),up.map(i=>h('div',{class:'hero'},avatar(i,true),h('div',{class:'g'},h('small',null,nameOf(i)+' ahora es'),h('div',{class:'n'},cat(i).name),h('small',null,'Categoría '+(cat(i).n+1)+' de '+CAT.length)),h('div',{class:'deco'},svg(IC.crown)))),h('button',{class:'pri wide',onclick:close},'¡Grande!'));confetti()}
-function catSheet(){const by={};Object.keys(data.players).forEach(i=>(by[cat(i).n]=by[cat(i).n]||[]).push(i));
+function catSheet(){const by={};members().forEach(i=>(by[cat(i).n]=by[cat(i).n]||[]).push(i));
   sheet('Las '+CAT.length+' categorías',h('p',{class:'soft'},'Hasta la 100, cada partido ganado te sube una. Las 10 de Dios piden 5 victorias cada una. Perder no te baja.'),TRAMO.map((t,k)=>[h('h2',null,t),h('div',{class:'card',style:'padding:4px 14px'},CAT.slice(k*10,k*10+10).map((c,i)=>{const n=k*10+i,who=by[n]||[];return h('div',{class:'item'+(who.includes(me)?' me':''),id:who.includes(me)?'mi-cat':null},h('span',{class:'pos'},n+1),h('b',{class:'g',style:'white-space:normal'},c),who.length>0&&stack(who.slice(0,4)))}))]));
   $('mi-cat')?.scrollIntoView({block:'center'})}
 function confetti(){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;for(let i=0;i<36;i++){const e=h('span',{class:'conf',style:`left:${Math.random()*100}%;background:${['#f0c75e','#fbf6e6','#c63a2a','#4bb387'][i%4]};animation-delay:${Math.random()*.7}s`});document.body.append(e);setTimeout(()=>e.remove(),3800)}}
@@ -151,8 +163,9 @@ const field=(ph,max,enter,extra)=>h('input',{placeholder:ph,'aria-label':ph,maxl
 function newPlayer(){const n=Object.keys(data.players).length;
   const nick=field('Tu nickname',16,()=>full.focus()),full=field('Tu nombre',40,()=>doc(),{autocapitalize:'words'});
   const doc=()=>{const name=nick.value.trim(),real=full.value.trim();if(!norm(name))return toast('Falta tu nickname');const same=Object.values(data.players).find(p=>norm(p.name)===norm(name));if(same)return toast(same.name+' ya está registrado');if(real.length<2)return toast('Falta tu nombre');nick.blur();full.blur();
-    sheet('Tu documento, '+name,h('p',{class:'soft'},'Se guarda cifrado, no lo ve nadie y sirve solo para recuperar tu PIN si te lo olvidás.'),docField(d=>newPin('Elegí tu PIN, '+name,async pin=>{if(await send('register',{name,full:real,pin,doc:d})){close();
-      const id=Object.keys(data.players).find(k=>data.players[k].name===name);if(!me&&id)iAm(id,true);render();toast('¡Listo, '+name+'! Arrancás de Pichón',true)}}),'Seguir'))};
+    sheet('Tu documento, '+name,h('p',{class:'soft'},'Se guarda cifrado, no lo ve nadie y sirve solo para recuperar tu PIN si te lo olvidás.'),docField(d=>newPin('Elegí tu PIN, '+name,async pin=>{if(await send('register',{name,full:real,pin,doc:d,code:store.get('invita',null)||undefined})){close();
+      const id=send.data.id,adder=me,gid=curG();if(!me&&id){iAm(id,true);store.set('invita',null)}render();toast('¡Listo, '+name+'! Arrancás de Pichón',true);
+      if(adder&&gid&&id&&!groups()[gid].members.includes(id))setTimeout(()=>offerAdd(gid,adder,id),0)}}),'Seguir'))};
   sheet('Sumate a la mesa',h('p',{class:'soft'},'Una sola vez. Tus estadísticas se van sumando a tu usuario.'),n>0&&h('p',{class:'soft',style:'margin-top:8px'},'Ya están: '+Object.values(data.players).map(p=>p.name).join(', ')+'.'),h('div',{class:'row',style:'margin-top:12px'},nick),h('div',{class:'row',style:'margin-top:8px'},full),h('button',{class:'pri wide',onclick:doc},'Seguir'));setTimeout(()=>nick.focus(),50)}
 function editName(id){const full=field('Tu nombre',40,()=>ok(),{autocapitalize:'words',value:data.players[id].full||''});
   const ok=()=>{const real=full.value.trim();if(real.length<2)return toast('Falta tu nombre');full.blur();withPin(id,async pin=>{const r=await send('setName',{id,pin,full:real});if(r){close();setTimeout(()=>{render();toast('Nombre guardado',true)},0)}return r})};
