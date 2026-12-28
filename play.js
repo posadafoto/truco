@@ -119,6 +119,8 @@ function vGame(){const m=live,s=score(m),mx=Math.max(...s);if(mx>=m.target)retur
 function picaModal(){stopPica();sfx('pica');const m=live,pts=m.teams[0].map(()=>[0,0]),rival=[...(m.rival||m.teams[1])];let edit=false;
   const draw=()=>{const y=$('box').scrollTop,tot=[0,1].map(t=>pts.reduce((a,p)=>a+p[t],0)),diff=Math.abs(tot[0]-tot[1]),w=tot[0]>tot[1]?0:1,add=m.pica==='suma'?tot:diff?(w?[0,diff]:[diff,0]):[0,0];
     const half=(i,t)=>{const id=t?rival[i]:m.teams[0][i];return h('div',null,h('div',{class:'who'},avatar(id,true),nameOf(id)),h('div',{class:'step'},h('button',{'aria-label':'Restar a '+nameOf(id),disabled:!pts[i][t],onclick:()=>{pts[i][t]--;draw()}},'−'),h('b',null,pts[i][t]),h('button',{'aria-label':'Sumar a '+nameOf(id),onclick:()=>{pts[i][t]++;buzz(8);draw()}},'+')))};
+    /* los que miran en vivo ven los duelos a medida que se cargan */
+    m.now={r:[...rival],p:pts.map(x=>[...x])};saveLive();
     sheet('Pica pica',edit?[m.teams[0].map((a,i)=>h('div',{class:'row',style:'margin-top:8px'},h('b',{class:'g'},nameOf(a)),h('span',{class:'soft'},'contra'),rivalSel(rival,i,draw,nameOf(a)))),h('button',{class:'pri wide',onclick:()=>{edit=false;draw()}},'Listo')]:
       [h('div',{class:'marca','aria-live':'polite'},[0,1].map(t=>h('div',null,h('small',null,teamName(m.teams[t])),h('b',null,Math.min(m.target,score(m)[t]+(m.pica==='suma'?add[t]:0))),h('i',null,m.pica!=='suma'?'se anota al final':add[t]?'+'+add[t]+' en este pica pica':'como venían')))),
       pts.map((_,i)=>h('div',{class:'card duel'},half(i,0),half(i,1))),
@@ -180,7 +182,7 @@ function vPaper(){if(!paper){view='history';return vHistory()}const c=paper,full
 
 /* ---------- partido en vivo ---------- */
 let pushT=0,pushing=false,again=false;
-function pushLive(){clearTimeout(pushT);if(live)pushT=setTimeout(doPush,1200)}
+function pushLive(){clearTimeout(pushT);if(live)pushT=setTimeout(doPush,150)}
 const newCode=()=>String(Math.floor(Math.random()*1e4)).padStart(4,'0');
 async function doPush(){if(!live)return;if(pushing){again=true;return}pushing=true;const m=live;
   try{const d=await call('putLive',{id:m.id,owner:DEV,m:{...m,code:undefined},code:m.code});if(live&&live.id===m.id){take(d);delete data.live[m.id]}else if(!live)call('dropLive',{id:m.id,owner:DEV}).then(take,()=>{})}
@@ -188,15 +190,18 @@ async function doPush(){if(!live)return;if(pushing){again=true;return}pushing=tr
   pushing=false;if(again){again=false;pushLive()}}
 function vWatch(){const l=data.live[watchId];
   if(!l){const id=watchId,done=data.matches[id];return done?[h('h1',null,'El partido terminó'),matchCard(id,done),h('button',{class:'wide',onclick:()=>go('play')},'Volver')]:[emptyBox('eye','Este partido ya no está en vivo','Puede que lo hayan terminado o abandonado.','Volver',()=>go('play'))]}
-  return [h('div',{class:'top',style:'margin-bottom:8px'},h('button',{class:'icon','aria-label':'Volver',onclick:()=>go('play')},ic('back')),h('div',{class:'g'},h('b',null,h('span',{class:'dot'}),'En vivo'),h('div',{class:'soft'},'A '+l.m.target+' · se actualiza solo'))),board(l.m,false),
+  return [h('div',{class:'top',style:'margin-bottom:8px'},h('button',{class:'icon','aria-label':'Volver',onclick:()=>go('play')},ic('back')),h('div',{class:'g'},h('b',null,h('span',{class:'dot'}),'En vivo'),h('div',{class:'soft'},'A '+l.m.target+' · se actualiza solo'))),l.m.now&&watchPica(l.m),board(l.m,false),
     h('button',{class:'wide',onclick:takeOver},'Seguir anotando en este celu')]}
+function watchPica(m){const n=m.now,tot=[0,1].map(t=>n.p.reduce((a,p)=>a+p[t],0)),diff=Math.abs(tot[0]-tot[1]),add=m.pica==='suma'?tot:diff?(tot[0]>tot[1]?[diff,0]:[0,diff]):[0,0];
+  return h('div',{class:'card','aria-live':'polite'},h('h2',{style:'margin:0 0 6px'},'Pica pica en juego'),n.p.map((p,i)=>h('div',{class:'vd'},h('span',null,nameOf(m.teams[0][i])),h('b',null,p[0]+' – '+p[1]),h('span',null,nameOf(n.r[i])))),
+    h('p',{class:'soft c',style:'margin:6px 0 0'},add[0]+add[1]?(m.pica==='suma'?'Va sumando: ':'Se anota al final: ')+add[0]+' y '+add[1]:'Todavía no suma nadie'))}
 function takeOver(){if(live)return toast('Terminá primero tu partido en curso');const id=watchId;
   pinPad('Código del anotador','Se ve arriba en el celu que está anotando. Ese celu pasa a mirar.',async code=>{
     if(!await send('takeLive',{id,owner:DEV,code})){$('box').classList.remove('shake');void $('box').offsetWidth;$('box').classList.add('shake');return}
     live={...data.live[id].m,code};delete data.live[id];store.set('live',live);view='play';close();render()})}
-/* mirando en vivo se actualiza cada 5 s */
+/* mirando en vivo se actualiza cada 2,5 s */
 let polling=false;
 setInterval(async()=>{const w=view==='watch';if(document.visibilityState!=='visible'||busy||polling||(offline&&!w)||(live&&!w))return;if(!w&&(view!=='play'||fin||Date.now()-(setInterval.t||0)<24e3))return;setInterval.t=Date.now();polling=true;
-  try{const b=JSON.stringify(data.live);take(await call('getLive'));if(w&&!data.live[watchId])return refresh();if(JSON.stringify(data.live)!==b)idle()}catch(e){}finally{polling=false}},5000);
+  try{const b=JSON.stringify(data.live);take(await call('getLive'));if(w&&!data.live[watchId])return refresh();if(JSON.stringify(data.live)!==b)idle()}catch(e){}finally{polling=false}},2500);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){wake();refresh()}});
 addEventListener('online',refresh);

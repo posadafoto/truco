@@ -62,6 +62,7 @@ const store={get(k,d){try{const v=JSON.parse(localStorage.getItem('truco.'+k+SUF
 let data=Object.assign({players:{},matches:{},tournaments:{},live:{}},store.get('datos',{}));data.live={};
 let photos=store.get('fotos',{}),loadingPhotos=false;
 let live=store.get('live',null),queue=store.get('cola',[]),me=store.get('yo',null),view='play',offline=false,loaded=Object.keys(data.players).length>0,busy=false,seq=0;
+if(live)delete live.now;
 const DEV=store.get('celu',null)||(()=>{const d=uid();store.set('celu',d);return d})();
 function saveLive(){store.set('live',live);pushLive()}
 async function call(fn,args){let r;
@@ -120,7 +121,7 @@ function confetti(){if(matchMedia('(prefers-reduced-motion:reduce)').matches)ret
 
 /* ---------- hojas, PIN ---------- */
 let onKey=null;
-function close(){$('modal').className='';onKey=null}
+function close(){$('modal').className='';onKey=null;if(live?.now){delete live.now;saveLive()}}
 function sheet(title,...kids){onKey=null;$('box').replaceChildren(h('div',{class:'hd'},h('h2',null,title),h('button',{class:'icon','aria-label':'Cerrar',onclick:close},ic('x'))),...kids.flat(5).filter(x=>x&&x!==true));$('modal').className='on';$('box').scrollTop=0}
 $('modal').onclick=e=>{if(e.target===$('modal'))close()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')close();if(!onKey||e.target.tagName==='INPUT')return;if(/^\d$/.test(e.key))onKey(e.key);else if(e.key==='Backspace')onKey('⌫')});
